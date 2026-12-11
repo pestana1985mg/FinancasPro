@@ -1,31 +1,581 @@
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-  import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-
-  const firebaseConfig = {
-    apiKey: "SUA_API_KEY",
-    authDomain: "SEU_PROJETO.firebaseapp.com",
-    databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
-    projectId: "SEU_PROJETO",
-    storageBucket: "SEU_PROJETO.appspot.com",
-    messagingSenderId: "SEU_SENDER_ID",
-    appId: "SEU_APP_ID"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const db = getDatabase(app);
-  const orcamentoRef = ref(db, "orcamentoMensal/usuarioPadrao");
-
-  // Salvar alterações no Firebase
-  function salvarNoNuvem(dados) {
-    set(orcamentoRef, dados);
-  }
-
-  // Escutar mudanças em tempo real em qualquer aparelho
-  onValue(orcamentoRef, (snapshot) => {
-    if (snapshot.exists()) {
-      const dadosAtualizados = snapshot.val();
-      renderizarTela(dadosAtualizados);
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FinançasPro — Controle Orçamentário</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #0b1220;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
     }
-  });
-</script>
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1160px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: 0.15s ease;
+    }
+
+    button:hover { border-color: var(--accent); }
+
+    button.primary {
+      background: var(--accent);
+      color: #062033;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.danger:hover {
+      border-color: var(--danger);
+      color: #fca5a5;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .kpi .label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi .value {
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+
+    .kpi .value.editable {
+      cursor: pointer;
+      text-decoration: underline dotted var(--accent);
+      text-underline-offset: 4px;
+    }
+
+    .progress-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+    }
+
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .bar {
+      width: 100%;
+      height: 10px;
+      background: var(--panel-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--ok);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .card h2 {
+      font-size: 1.05rem;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    input {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      flex: 1 1 110px;
+      min-width: 90px;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .item-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .item-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .status-btn {
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+
+    .status-pago {
+      background: rgba(34, 197, 94, 0.15);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+
+    .status-pendente {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .mini-bar {
+      margin-top: 8px;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .mini-bar > div {
+      height: 100%;
+      transition: width 0.2s ease;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+      padding: 16px 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>FinançasPro <span class="badge">Modo Local (localStorage)</span></h1>
+      <div class="actions">
+        <button onclick="exportarJSON()">Exportar JSON</button>
+        <button onclick="document.getElementById('importFile').click()">Importar JSON</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarJSON(event)" />
+        <button class="danger" onclick="restaurarSimulacao()">Restaurar Simulação</button>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="kpi">
+        <div class="label">Renda Mensal (clique para editar)</div>
+        <div class="value editable" id="rendaDisplay" onclick="editarRenda()">R$ 0,00</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Total Contas Fixas</div>
+        <div class="value" id="totalFixas">R$ 0,00</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Gasto em Contas Variáveis</div>
+        <div class="value" id="totalVariaveis">R$ 0,00</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Saldo Restante</div>
+        <div class="value" id="saldoRestante">R$ 0,00</div>
+      </div>
+    </section>
+
+    <section class="progress-wrap">
+      <div class="progress-top">
+        <span>Comprometimento da renda mensal</span>
+        <span id="pctComprometido">0%</span>
+      </div>
+      <div class="bar">
+        <div class="bar-fill" id="barraGeral"></div>
+      </div>
+    </section>
+
+    <main class="grid">
+      <!-- CONTAS FIXAS -->
+      <section class="card">
+        <h2>Contas Fixas <span class="badge" id="countFixas">0</span></h2>
+        <form class="form-row" onsubmit="adicionarFixa(event)">
+          <input type="text" id="fixaNome" placeholder="Ex.: Aluguel, Internet" required />
+          <input type="number" id="fixaValor" placeholder="Valor (R$)" step="0.01" min="0" required />
+          <input type="number" id="fixaDia" placeholder="Dia venc." min="1" max="31" required />
+          <button type="submit" class="primary">+ Adicionar</button>
+        </form>
+        <div id="listaFixas"></div>
+      </section>
+
+      <!-- CONTAS VARIÁVEIS -->
+      <section class="card">
+        <h2>Contas Variáveis <span class="badge" id="countVariaveis">0</span></h2>
+        <form class="form-row" onsubmit="adicionarVariavel(event)">
+          <input type="text" id="varNome" placeholder="Ex.: Mercado, Combustível" required />
+          <input type="number" id="varLimite" placeholder="Teto mensal (R$)" step="0.01" min="0" required />
+          <input type="number" id="varGasto" placeholder="Gasto atual (R$)" step="0.01" min="0" value="0" />
+          <button type="submit" class="primary">+ Categoria</button>
+        </form>
+        <div id="listaVariaveis"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "financas_pro_local_v1";
+
+    const SIMULACAO_PADRAO = {
+      renda: 4200,
+      fixas: [
+        { id: 1, nome: "Aluguel", valor: 1350, dia: 10, pago: true },
+        { id: 2, nome: "Energia elétrica", valor: 195, dia: 15, pago: false },
+        { id: 3, nome: "Internet fibra", valor: 110, dia: 20, pago: true }
+      ],
+      variaveis: [
+        { id: 1, nome: "Mercado / Feira", limite: 900, gasto: 540 },
+        { id: 2, nome: "Combustível / Transporte", limite: 450, gasto: 280 },
+        { id: 3, nome: "Lazer / Alimentação fora", limite: 300, gasto: 120 }
+      ]
+    };
+
+    let estado = carregarEstado();
+
+    function carregarEstado() {
+      try {
+        const salvo = localStorage.getItem(STORAGE_KEY);
+        if (salvo) return JSON.parse(salvo);
+      } catch (e) {
+        console.warn("localStorage indisponível, usando simulação em memória.", e);
+      }
+      return structuredClone(SIMULACAO_PADRAO);
+    }
+
+    function salvarEstado() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+      } catch (e) {
+        console.warn("Não foi possível salvar no localStorage.", e);
+      }
+      render();
+    }
+
+    function fmtBRL(valor) {
+      return Number(valor || 0).toLocaleString("pt-BR", {
+        style: "currency",
+        currency: "BRL"
+      });
+    }
+
+    function editarRenda() {
+      const nova = prompt("Informe sua renda mensal total (R$):", estado.renda);
+      if (nova === null) return;
+      const num = parseFloat(String(nova).replace(",", "."));
+      if (!isNaN(num) && num >= 0) {
+        estado.renda = num;
+        salvarEstado();
+      } else {
+        alert("Digite um valor numérico válido.");
+      }
+    }
+
+    function adicionarFixa(e) {
+      e.preventDefault();
+      const nome = document.getElementById("fixaNome").value.trim();
+      const valor = parseFloat(document.getElementById("fixaValor").value);
+      const dia = parseInt(document.getElementById("fixaDia").value, 10);
+      if (!nome || isNaN(valor) || isNaN(dia)) return;
+
+      estado.fixas.push({
+        id: Date.now(),
+        nome,
+        valor,
+        dia: Math.min(31, Math.max(1, dia)),
+        pago: false
+      });
+
+      e.target.reset();
+      salvarEstado();
+    }
+
+    function alternarPago(id) {
+      const item = estado.fixas.find((f) => f.id === id);
+      if (item) {
+        item.pago = !item.pago;
+        salvarEstado();
+      }
+    }
+
+    function editarFixa(id) {
+      const item = estado.fixas.find((f) => f.id === id);
+      if (!item) return;
+      const novoValor = prompt(`Novo valor para "${item.nome}" (R$):`, item.valor);
+      if (novoValor === null) return;
+      const num = parseFloat(String(novoValor).replace(",", "."));
+      if (!isNaN(num) && num >= 0) {
+        item.valor = num;
+        salvarEstado();
+      }
+    }
+
+    function excluirFixa(id) {
+      estado.fixas = estado.fixas.filter((f) => f.id !== id);
+      salvarEstado();
+    }
+
+    function adicionarVariavel(e) {
+      e.preventDefault();
+      const nome = document.getElementById("varNome").value.trim();
+      const limite = parseFloat(document.getElementById("varLimite").value);
+      const gasto = parseFloat(document.getElementById("varGasto").value || "0");
+      if (!nome || isNaN(limite)) return;
+
+      estado.variaveis.push({
+        id: Date.now(),
+        nome,
+        limite,
+        gasto: isNaN(gasto) ? 0 : gasto
+      });
+
+      e.target.reset();
+      document.getElementById("varGasto").value = "0";
+      salvarEstado();
+    }
+
+    function somarGasto(id) {
+      const item = estado.variaveis.find((v) => v.id === id);
+      if (!item) return;
+      const add = prompt(`Adicionar gasto em "${item.nome}" (R$):`, "0");
+      if (add === null) return;
+      const num = parseFloat(String(add).replace(",", "."));
+      if (!isNaN(num)) {
+        item.gasto = Math.max(0, Number(item.gasto) + num);
+        salvarEstado();
+      }
+    }
+
+    function editarTeto(id) {
+      const item = estado.variaveis.find((v) => v.id === id);
+      if (!item) return;
+      const novoTeto = prompt(`Novo teto mensal para "${item.nome}" (R$):`, item.limite);
+      if (novoTeto === null) return;
+      const num = parseFloat(String(novoTeto).replace(",", "."));
+      if (!isNaN(num) && num >= 0) {
+        item.limite = num;
+        salvarEstado();
+      }
+    }
+
+    function excluirVariavel(id) {
+      estado.variaveis = estado.variaveis.filter((v) => v.id !== id);
+      salvarEstado();
+    }
+
+    function exportarJSON() {
+      const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "orcamento-backup.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importarJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const dados = JSON.parse(reader.result);
+          if (typeof dados.renda === "number" && Array.isArray(dados.fixas) && Array.isArray(dados.variaveis)) {
+            estado = dados;
+            salvarEstado();
+          } else {
+            alert("Arquivo JSON inválido.");
+          }
+        } catch {
+          alert("Erro ao ler o arquivo JSON.");
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = "";
+    }
+
+    function restaurarSimulacao() {
+      if (confirm("Deseja restaurar os dados de simulação? Suas alterações locais atuais serão substituídas.")) {
+        estado = structuredClone(SIMULACAO_PADRAO);
+        salvarEstado();
+      }
+    }
+
+    function render() {
+      const totalFixas = estado.fixas.reduce((acc, f) => acc + Number(f.valor || 0), 0);
+      const totalVariaveis = estado.variaveis.reduce((acc, v) => acc + Number(v.gasto || 0), 0);
+      const comprometido = totalFixas + totalVariaveis;
+      const saldo = Number(estado.renda || 0) - comprometido;
+      const pct = estado.renda > 0 ? Math.min(100, (comprometido / estado.renda) * 100) : 0;
+
+      document.getElementById("rendaDisplay").textContent = fmtBRL(estado.renda);
+      document.getElementById("totalFixas").textContent = fmtBRL(totalFixas);
+      document.getElementById("totalVariaveis").textContent = fmtBRL(totalVariaveis);
+
+      const saldoEl = document.getElementById("saldoRestante");
+      saldoEl.textContent = fmtBRL(saldo);
+      saldoEl.style.color = saldo < 0 ? "var(--danger)" : "var(--ok)";
+
+      document.getElementById("pctComprometido").textContent = `${pct.toFixed(1)}%`;
+      const barraGeral = document.getElementById("barraGeral");
+      barraGeral.style.width = `${pct}%`;
+      barraGeral.style.background = pct > 90 ? "var(--danger)" : pct > 70 ? "var(--warn)" : "var(--ok)";
+
+      // Renderizar fixas ordenadas por dia
+      const listaFixas = document.getElementById("listaFixas");
+      document.getElementById("countFixas").textContent = estado.fixas.length;
+
+      if (!estado.fixas.length) {
+        listaFixas.innerHTML = `<div class="empty">Nenhuma conta fixa cadastrada.</div>`;
+      } else {
+        const ordenadas = [...estado.fixas].sort((a, b) => a.dia - b.dia);
+        listaFixas.innerHTML = ordenadas.map((f) => `
+          <div class="item">
+            <div class="item-top">
+              <div>
+                <div class="item-title">${f.nome}</div>
+                <div class="item-meta">Vence dia ${f.dia} • ${fmtBRL(f.valor)}</div>
+              </div>
+              <div class="item-actions">
+                <button class="status-btn ${f.pago ? "status-pago" : "status-pendente"}" onclick="alternarPago(${f.id})">
+                  ${f.pago ? "Pago" : "Pendente"}
+                </button>
+                <button onclick="editarFixa(${f.id})" title="Editar valor">Editar</button>
+                <button class="danger" onclick="excluirFixa(${f.id})" title="Excluir">✕</button>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      // Renderizar variáveis
+      const listaVariaveis = document.getElementById("listaVariaveis");
+      document.getElementById("countVariaveis").textContent = estado.variaveis.length;
+
+      if (!estado.variaveis.length) {
+        listaVariaveis.innerHTML = `<div class="empty">Nenhuma categoria variável cadastrada.</div>`;
+      } else {
