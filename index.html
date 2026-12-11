@@ -73,10 +73,26 @@
       font-weight: 600;
     }
 
+    .sync-badge {
+      font-size: 0.75rem;
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .sync-badge.online {
+      background: rgba(34, 197, 94, 0.15);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
     .actions {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
+      align-items: center;
     }
 
     button {
@@ -102,6 +118,49 @@
     button.danger:hover {
       border-color: var(--danger);
       color: #fca5a5;
+    }
+
+    /* Tela de Login */
+    .login-box {
+      max-width: 400px;
+      margin: 60px auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+    }
+
+    .login-box h2 {
+      margin-bottom: 6px;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .login-box p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 16px;
+    }
+
+    .login-box input {
+      width: 100%;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .login-box button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 4px;
+    }
+
+    .error-msg {
+      color: #fca5a5;
+      font-size: 0.82rem;
+      margin-top: 10px;
+      min-height: 18px;
     }
 
     .kpis {
@@ -281,21 +340,37 @@
       text-align: center;
       padding: 16px 8px;
     }
+
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
-  <div class="container">
+  <!-- TELA DE LOGIN -->
+  <div id="loginScreen" class="login-box">
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.1.0</span></h2>
+    <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
+    <form id="loginForm">
+      <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
+      <input type="password" id="loginPassword" placeholder="Sua senha" required />
+      <button type="submit" class="primary" id="btnLogin">Entrar</button>
+    </form>
+    <div class="error-msg" id="loginError"></div>
+  </div>
+
+  <!-- PAINEL PRINCIPAL -->
+  <div id="appScreen" class="container hidden">
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge" title="Versão atual da aplicação">v1.0.0</span>
-        <span class="badge">Modo Local</span>
+        <span class="version-badge" id="appVersionBadge">v1.1.0</span>
+        <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
         <button onclick="exportarJSON()">Exportar JSON</button>
         <button onclick="document.getElementById('importFile').click()">Importar JSON</button>
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarJSON(event)" />
         <button class="danger" onclick="restaurarSimulacao()">Restaurar Simulação</button>
+        <button onclick="sair()">Sair</button>
       </div>
     </header>
 
@@ -329,7 +404,6 @@
     </section>
 
     <main class="grid">
-      <!-- CONTAS FIXAS -->
       <section class="card">
         <h2>Contas Fixas <span class="badge" id="countFixas">0</span></h2>
         <form class="form-row" onsubmit="adicionarFixa(event)">
@@ -341,7 +415,6 @@
         <div id="listaFixas"></div>
       </section>
 
-      <!-- CONTAS VARIÁVEIS -->
       <section class="card">
         <h2>Contas Variáveis <span class="badge" id="countVariaveis">0</span></h2>
         <form class="form-row" onsubmit="adicionarVariavel(event)">
@@ -355,16 +428,32 @@
     </main>
   </div>
 
-  <script>
-    // =========================================================
-    // ATUALIZE ESTA CONSTANTE SEMPRE QUE SUBIR UMA NOVA VERSÃO
-    // =========================================================
-    const APP_VERSION = "v1.0.0";
-    const STORAGE_KEY = "financas_pro_local_v1";
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
-    // Atualiza o indicador visual e o título da aba automaticamente
+    const APP_VERSION = "v1.1.0";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
+    document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
+
+    // =========================================================================
+    // COLE AQUI O SEU OBJETO firebaseConfig REAL GERADO NO CONSOLE DO FIREBASE
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "SUA_API_KEY",
+      authDomain: "SEU_PROJETO.firebaseapp.com",
+      databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
+      projectId: "SEU_PROJETO",
+      storageBucket: "SEU_PROJETO.appspot.com",
+      messagingSenderId: "SEU_SENDER_ID",
+      appId: "SEU_APP_ID"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
 
     const SIMULACAO_PADRAO = {
       renda: 4200,
@@ -380,26 +469,86 @@
       ]
     };
 
-    let estado = carregarEstado();
+    let estado = structuredClone(SIMULACAO_PADRAO);
+    let userRef = null;
 
-    function carregarEstado() {
-      try {
-        const salvo = localStorage.getItem(STORAGE_KEY);
-        if (salvo) return JSON.parse(salvo);
-      } catch (e) {
-        console.warn("localStorage indisponível, usando simulação em memória.", e);
-      }
-      return structuredClone(SIMULACAO_PADRAO);
+    function setSyncStatus(texto, online = false) {
+      const el = document.getElementById("syncStatus");
+      el.textContent = texto;
+      el.classList.toggle("online", online);
     }
 
-    function salvarEstado() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
-      } catch (e) {
-        console.warn("Não foi possível salvar no localStorage.", e);
-      }
-      render();
+    function salvarNaNuvem() {
+      if (!userRef) return;
+      setSyncStatus("Salvando...", false);
+      set(userRef, estado)
+        .then(() => setSyncStatus("Sincronizado", true))
+        .catch((err) => {
+          console.error("Erro ao salvar no Firebase:", err);
+          setSyncStatus("Erro ao salvar", false);
+        });
     }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("loginEmail").value.trim();
+      const senha = document.getElementById("loginPassword").value;
+      const errEl = document.getElementById("loginError");
+      const btn = document.getElementById("btnLogin");
+
+      errEl.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "Entrando...";
+
+      try {
+        await signInWithEmailAndPassword(auth, email, senha);
+      } catch (err) {
+        errEl.textContent = "Falha no login. Verifique e-mail, senha e se o firebaseConfig foi preenchido.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Entrar";
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      const loginScreen = document.getElementById("loginScreen");
+      const appScreen = document.getElementById("appScreen");
+
+      if (user) {
+        loginScreen.classList.add("hidden");
+        appScreen.classList.remove("hidden");
+
+        userRef = ref(db, `usuarios/${user.uid}/orcamento`);
+        onValue(userRef, (snapshot) => {
+          if (snapshot.exists()) {
+            const dados = snapshot.val();
+            estado = {
+              renda: Number(dados.renda ?? 0),
+              fixas: Array.isArray(dados.fixas) ? dados.fixas : Object.values(dados.fixas || {}),
+              variaveis: Array.isArray(dados.variaveis) ? dados.variaveis : Object.values(dados.variaveis || {})
+            };
+            render();
+            setSyncStatus("Sincronizado", true);
+          } else {
+            let inicial = structuredClone(SIMULACAO_PADRAO);
+            try {
+              const localAntigo = localStorage.getItem("financas_pro_local_v1");
+              if (localAntigo) inicial = JSON.parse(localAntigo);
+            } catch {}
+            estado = inicial;
+            salvarNaNuvem();
+          }
+        }, (err) => {
+          console.error("Erro de leitura no Firebase:", err);
+          setSyncStatus("Sem permissão / Offline", false);
+        });
+      } else {
+        if (userRef) off(userRef);
+        userRef = null;
+        appScreen.classList.add("hidden");
+        loginScreen.classList.remove("hidden");
+      }
+    });
 
     function fmtBRL(valor) {
       return Number(valor || 0).toLocaleString("pt-BR", {
@@ -408,19 +557,21 @@
       });
     }
 
-    function editarRenda() {
+    window.sair = () => signOut(auth);
+
+    window.editarRenda = () => {
       const nova = prompt("Informe sua renda mensal total (R$):", estado.renda);
       if (nova === null) return;
       const num = parseFloat(String(nova).replace(",", "."));
       if (!isNaN(num) && num >= 0) {
         estado.renda = num;
-        salvarEstado();
+        salvarNaNuvem();
       } else {
         alert("Digite um valor numérico válido.");
       }
-    }
+    };
 
-    function adicionarFixa(e) {
+    window.adicionarFixa = (e) => {
       e.preventDefault();
       const nome = document.getElementById("fixaNome").value.trim();
       const valor = parseFloat(document.getElementById("fixaValor").value);
@@ -436,18 +587,18 @@
       });
 
       e.target.reset();
-      salvarEstado();
-    }
+      salvarNaNuvem();
+    };
 
-    function alternarPago(id) {
+    window.alternarPago = (id) => {
       const item = estado.fixas.find((f) => f.id === id);
       if (item) {
         item.pago = !item.pago;
-        salvarEstado();
+        salvarNaNuvem();
       }
-    }
+    };
 
-    function editarFixa(id) {
+    window.editarFixa = (id) => {
       const item = estado.fixas.find((f) => f.id === id);
       if (!item) return;
       const novoValor = prompt(`Novo valor para "${item.nome}" (R$):`, item.valor);
@@ -455,16 +606,16 @@
       const num = parseFloat(String(novoValor).replace(",", "."));
       if (!isNaN(num) && num >= 0) {
         item.valor = num;
-        salvarEstado();
+        salvarNaNuvem();
       }
-    }
+    };
 
-    function excluirFixa(id) {
+    window.excluirFixa = (id) => {
       estado.fixas = estado.fixas.filter((f) => f.id !== id);
-      salvarEstado();
-    }
+      salvarNaNuvem();
+    };
 
-    function adicionarVariavel(e) {
+    window.adicionarVariavel = (e) => {
       e.preventDefault();
       const nome = document.getElementById("varNome").value.trim();
       const limite = parseFloat(document.getElementById("varLimite").value);
@@ -480,10 +631,10 @@
 
       e.target.reset();
       document.getElementById("varGasto").value = "0";
-      salvarEstado();
-    }
+      salvarNaNuvem();
+    };
 
-    function somarGasto(id) {
+    window.somarGasto = (id) => {
       const item = estado.variaveis.find((v) => v.id === id);
       if (!item) return;
       const add = prompt(`Adicionar gasto em "${item.nome}" (R$):`, "0");
@@ -491,11 +642,11 @@
       const num = parseFloat(String(add).replace(",", "."));
       if (!isNaN(num)) {
         item.gasto = Math.max(0, Number(item.gasto) + num);
-        salvarEstado();
+        salvarNaNuvem();
       }
-    }
+    };
 
-    function editarTeto(id) {
+    window.editarTeto = (id) => {
       const item = estado.variaveis.find((v) => v.id === id);
       if (!item) return;
       const novoTeto = prompt(`Novo teto mensal para "${item.nome}" (R$):`, item.limite);
@@ -503,16 +654,16 @@
       const num = parseFloat(String(novoTeto).replace(",", "."));
       if (!isNaN(num) && num >= 0) {
         item.limite = num;
-        salvarEstado();
+        salvarNaNuvem();
       }
-    }
+    };
 
-    function excluirVariavel(id) {
+    window.excluirVariavel = (id) => {
       estado.variaveis = estado.variaveis.filter((v) => v.id !== id);
-      salvarEstado();
-    }
+      salvarNaNuvem();
+    };
 
-    function exportarJSON() {
+    window.exportarJSON = () => {
       const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -520,9 +671,9 @@
       a.download = `orcamento-backup-${APP_VERSION}.json`;
       a.click();
       URL.revokeObjectURL(url);
-    }
+    };
 
-    function importarJSON(event) {
+    window.importarJSON = (event) => {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
@@ -531,7 +682,7 @@
           const dados = JSON.parse(reader.result);
           if (typeof dados.renda === "number" && Array.isArray(dados.fixas) && Array.isArray(dados.variaveis)) {
             estado = dados;
-            salvarEstado();
+            salvarNaNuvem();
           } else {
             alert("Arquivo JSON inválido.");
           }
@@ -541,14 +692,14 @@
       };
       reader.readAsText(file);
       event.target.value = "";
-    }
+    };
 
-    function restaurarSimulacao() {
-      if (confirm("Deseja restaurar os dados de simulação? Suas alterações locais atuais serão substituídas.")) {
+    window.restaurarSimulacao = () => {
+      if (confirm("Deseja restaurar os dados de simulação na nuvem? Seus dados atuais serão substituídos.")) {
         estado = structuredClone(SIMULACAO_PADRAO);
-        salvarEstado();
+        salvarNaNuvem();
       }
-    }
+    };
 
     function render() {
       const totalFixas = estado.fixas.reduce((acc, f) => acc + Number(f.valor || 0), 0);
@@ -570,7 +721,6 @@
       barraGeral.style.width = `${pct}%`;
       barraGeral.style.background = pct > 90 ? "var(--danger)" : pct > 70 ? "var(--warn)" : "var(--ok)";
 
-      // Renderizar fixas ordenadas por dia
       const listaFixas = document.getElementById("listaFixas");
       document.getElementById("countFixas").textContent = estado.fixas.length;
 
@@ -589,15 +739,14 @@
                 <button class="status-btn ${f.pago ? "status-pago" : "status-pendente"}" onclick="alternarPago(${f.id})">
                   ${f.pago ? "Pago" : "Pendente"}
                 </button>
-                <button onclick="editarFixa(${f.id})" title="Editar valor">Editar</button>
-                <button class="danger" onclick="excluirFixa(${f.id})" title="Excluir">✕</button>
+                <button onclick="editarFixa(${f.id})">Editar</button>
+                <button class="danger" onclick="excluirFixa(${f.id})">✕</button>
               </div>
             </div>
           </div>
         `).join("");
       }
 
-      // Renderizar variáveis
       const listaVariaveis = document.getElementById("listaVariaveis");
       document.getElementById("countVariaveis").textContent = estado.variaveis.length;
 
@@ -628,8 +777,6 @@
         }).join("");
       }
     }
-
-    render();
   </script>
 </body>
 </html>
