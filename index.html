@@ -48,6 +48,7 @@
       font-size: 1.4rem;
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
     }
 
@@ -58,6 +59,18 @@
       border: 1px solid rgba(56, 189, 248, 0.35);
       padding: 2px 8px;
       border-radius: 999px;
+      font-weight: 500;
+    }
+
+    .version-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      background: rgba(34, 197, 94, 0.15);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-weight: 600;
     }
 
     .actions {
@@ -273,7 +286,11 @@
 <body>
   <div class="container">
     <header>
-      <h1>FinançasPro <span class="badge">Modo Local (localStorage)</span></h1>
+      <h1>
+        FinançasPro
+        <span class="version-badge" id="appVersionBadge" title="Versão atual da aplicação">v1.0.0</span>
+        <span class="badge">Modo Local</span>
+      </h1>
       <div class="actions">
         <button onclick="exportarJSON()">Exportar JSON</button>
         <button onclick="document.getElementById('importFile').click()">Importar JSON</button>
@@ -339,7 +356,15 @@
   </div>
 
   <script>
+    // =========================================================
+    // ATUALIZE ESTA CONSTANTE SEMPRE QUE SUBIR UMA NOVA VERSÃO
+    // =========================================================
+    const APP_VERSION = "v1.0.0";
     const STORAGE_KEY = "financas_pro_local_v1";
+
+    // Atualiza o indicador visual e o título da aba automaticamente
+    document.getElementById("appVersionBadge").textContent = APP_VERSION;
+    document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
 
     const SIMULACAO_PADRAO = {
       renda: 4200,
@@ -492,7 +517,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "orcamento-backup.json";
+      a.download = `orcamento-backup-${APP_VERSION}.json`;
       a.click();
       URL.revokeObjectURL(url);
     }
@@ -579,3 +604,32 @@
       if (!estado.variaveis.length) {
         listaVariaveis.innerHTML = `<div class="empty">Nenhuma categoria variável cadastrada.</div>`;
       } else {
+        listaVariaveis.innerHTML = estado.variaveis.map((v) => {
+          const perc = v.limite > 0 ? Math.min(100, (v.gasto / v.limite) * 100) : 0;
+          const cor = v.gasto > v.limite ? "var(--danger)" : perc >= 80 ? "var(--warn)" : "var(--accent)";
+          return `
+            <div class="item">
+              <div class="item-top">
+                <div>
+                  <div class="item-title">${v.nome}</div>
+                  <div class="item-meta">Gasto: <strong>${fmtBRL(v.gasto)}</strong> de ${fmtBRL(v.limite)}</div>
+                </div>
+                <div class="item-actions">
+                  <button class="primary" onclick="somarGasto(${v.id})">+ Gasto</button>
+                  <button onclick="editarTeto(${v.id})">Teto</button>
+                  <button class="danger" onclick="excluirVariavel(${v.id})">✕</button>
+                </div>
+              </div>
+              <div class="mini-bar">
+                <div style="width:${perc}%; background:${cor};"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
