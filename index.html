@@ -347,7 +347,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.1.0</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.1.1</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -362,7 +362,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.1.0</span>
+        <span class="version-badge" id="appVersionBadge">v1.1.1</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -432,24 +432,12 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+    import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.1.0";
+    const APP_VERSION = "v1.1.1";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
-
-    // =========================================================================
-    // COLE AQUI O SEU OBJETO firebaseConfig REAL GERADO NO CONSOLE DO FIREBASE
-    // =========================================================================
-    const firebaseConfig = {
-      apiKey: "SUA_API_KEY",
-      authDomain: "SEU_PROJETO.firebaseapp.com",
-      databaseURL: "https://SEU_PROJETO-default-rtdb.firebaseio.com",
-      projectId: "SEU_PROJETO",
-      storageBucket: "SEU_PROJETO.appspot.com",
-      messagingSenderId: "SEU_SENDER_ID",
-      appId: "SEU_APP_ID"
-    };
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -503,7 +491,7 @@
       try {
         await signInWithEmailAndPassword(auth, email, senha);
       } catch (err) {
-        errEl.textContent = "Falha no login. Verifique e-mail, senha e se o firebaseConfig foi preenchido.";
+        errEl.textContent = "Falha no login. Verifique e-mail, senha e se o firebase-config.js está correto.";
       } finally {
         btn.disabled = false;
         btn.textContent = "Entrar";
