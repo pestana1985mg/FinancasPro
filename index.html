@@ -42,7 +42,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
       padding-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
@@ -96,6 +96,42 @@
       flex-wrap: wrap;
       gap: 8px;
       align-items: center;
+    }
+
+    .month-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .month-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
     }
 
     button {
@@ -362,7 +398,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.2.0</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.3.0</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -380,18 +416,29 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.2.0</span>
+        <span class="version-badge" id="appVersionBadge">v1.3.0</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
         <button class="install-btn hidden" id="btnInstallHeader" onclick="instalarPWA()">Instalar App</button>
-        <button onclick="exportarJSON()">Exportar JSON</button>
+        <button onclick="exportarJSON()">Exportar Mês (JSON)</button>
         <button onclick="document.getElementById('importFile').click()">Importar JSON</button>
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarJSON(event)" />
         <button class="danger" onclick="restaurarSimulacao()">Restaurar Simulação</button>
         <button onclick="sair()">Sair</button>
       </div>
     </header>
+
+    <!-- BARRA DE CONTROLE MÊS A MÊS -->
+    <section class="month-bar">
+      <div class="month-controls">
+        <span style="font-size:0.85rem; color:var(--muted);">Período ativo:</span>
+        <select id="seletorMes" onchange="selecionarMes(this.value)"></select>
+        <button class="primary" onclick="criarNovoMes()">+ Criar Mês</button>
+        <button class="danger" onclick="excluirMesAtual()">Excluir Mês</button>
+      </div>
+      <div style="font-size:0.8rem; color:var(--muted);" id="resumoMeses">0 meses salvos</div>
+    </section>
 
     <section class="kpis">
       <div class="kpi">
@@ -453,7 +500,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.2.1";
+    const APP_VERSION = "v1.3.0";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -496,13 +543,13 @@
     };
 
     // =========================================================================
-    // FIREBASE
+    // FIREBASE & CONTROLE MÊS A MÊS
     // =========================================================================
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
 
-    const SIMULACAO_PADRAO = {
+    const SIMULACAO_MES = {
       renda: 4200,
       fixas: [
         { id: 1, nome: "Aluguel", valor: 1350, dia: 10, pago: true },
@@ -516,7 +563,30 @@
       ]
     };
 
-    let estado = structuredClone(SIMULACAO_PADRAO);
+    function chaveMesAtual() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function formatarNomeMes(chave) {
+      const [ano, mes] = chave.split("-");
+      const data = new Date(Number(ano), Number(mes) - 1, 1);
+      if (isNaN(data.getTime())) return chave;
+      const rotulo = data.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      return `${rotulo.charAt(0).toUpperCase() + rotulo.slice(1)} (${chave})`;
+    }
+
+    function normalizarMes(dados) {
+      return {
+        renda: Number(dados?.renda ?? 0),
+        fixas: Array.isArray(dados?.fixas) ? dados.fixas : Object.values(dados?.fixas || {}),
+        variaveis: Array.isArray(dados?.variaveis) ? dados.variaveis : Object.values(dados?.variaveis || {})
+      };
+    }
+
+    let mesesData = {};
+    let mesAtivo = chaveMesAtual();
+    let estado = structuredClone(SIMULACAO_MES);
     let userRef = null;
 
     function setSyncStatus(texto, online = false) {
@@ -527,14 +597,122 @@
 
     function salvarNaNuvem() {
       if (!userRef) return;
+      mesesData[mesAtivo] = structuredClone(estado);
       setSyncStatus("Salvando...", false);
-      set(userRef, estado)
+      set(userRef, {
+        mesAtivo,
+        meses: mesesData
+      })
         .then(() => setSyncStatus("Sincronizado", true))
         .catch((err) => {
           console.error("Erro ao salvar no Firebase:", err);
           setSyncStatus("Erro ao salvar", false);
         });
     }
+
+    function atualizarSeletorMeses() {
+      const select = document.getElementById("seletorMes");
+      const chaves = Object.keys(mesesData).sort();
+      if (!chaves.length) {
+        chaves.push(mesAtivo);
+      }
+      if (!mesesData[mesAtivo]) {
+        mesAtivo = chaves[chaves.length - 1];
+      }
+      select.innerHTML = chaves
+        .map((c) => `<option value="${c}" ${c === mesAtivo ? "selected" : ""}>${formatarNomeMes(c)}</option>`)
+        .join("");
+
+      document.getElementById("resumoMeses").textContent =
+        `${chaves.length} ${chaves.length === 1 ? "mês salvo" : "meses salvos"}`;
+    }
+
+    window.selecionarMes = (novaChave) => {
+      if (!novaChave || !mesesData[novaChave]) return;
+      mesAtivo = novaChave;
+      estado = normalizarMes(mesesData[mesAtivo]);
+      render();
+      salvarNaNuvem();
+    };
+
+    window.criarNovoMes = () => {
+      const chaves = Object.keys(mesesData).sort();
+      const ultimoMes = chaves.length ? chaves[chaves.length - 1] : chaveMesAtual();
+      let sugestao = chaveMesAtual();
+
+      if (/^\d{4}-\d{2}$/.test(ultimoMes)) {
+        const [ano, mes] = ultimoMes.split("-").map(Number);
+        const prox = new Date(ano, mes, 1);
+        sugestao = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, "0")}`;
+      }
+
+      const entrada = prompt("Digite o mês no formato AAAA-MM (ex.: 2027-01):", sugestao);
+      if (!entrada) return;
+      const chaveLimpa = entrada.trim();
+
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(chaveLimpa)) {
+        alert("Formato inválido. Use AAAA-MM, por exemplo: 2027-01");
+        return;
+      }
+
+      if (mesesData[chaveLimpa]) {
+        mesAtivo = chaveLimpa;
+        estado = normalizarMes(mesesData[chaveLimpa]);
+        render();
+        salvarNaNuvem();
+        alert(`O mês ${chaveLimpa} já existia e foi selecionado.`);
+        return;
+      }
+
+      const copiarBase = confirm(
+        `Deseja copiar a renda, as contas fixas (marcadas como Pendente) e as categorias variáveis do mês atual (${mesAtivo}) para ${chaveLimpa}?`
+      );
+
+      let novoEstado;
+      if (copiarBase) {
+        novoEstado = {
+          renda: Number(estado.renda || 0),
+          fixas: estado.fixas.map((f, idx) => ({
+            ...f,
+            id: Date.now() + idx,
+            pago: false
+          })),
+          variaveis: estado.variaveis.map((v, idx) => ({
+            ...v,
+            id: Date.now() + 100 + idx,
+            gasto: 0
+          }))
+        };
+      } else {
+        novoEstado = {
+          renda: Number(estado.renda || 0),
+          fixas: [],
+          variaveis: []
+        };
+      }
+
+      mesesData[chaveLimpa] = novoEstado;
+      mesAtivo = chaveLimpa;
+      estado = normalizarMes(novoEstado);
+      render();
+      salvarNaNuvem();
+    };
+
+    window.excluirMesAtual = () => {
+      const chaves = Object.keys(mesesData).sort();
+      if (chaves.length <= 1) {
+        alert("Você precisa manter pelo menos um mês cadastrado.");
+        return;
+      }
+      if (!confirm(`Deseja realmente excluir o mês ${formatarNomeMes(mesAtivo)}?`)) return;
+
+      delete mesesData[mesAtivo];
+      const restantes = Object.keys(mesesData).sort();
+      mesAtivo = restantes[restantes.length - 1];
+      estado = normalizarMes(mesesData[mesAtivo]);
+      render();
+      salvarNaNuvem();
+    };
 
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -569,20 +747,39 @@
         onValue(userRef, (snapshot) => {
           if (snapshot.exists()) {
             const dados = snapshot.val();
-            estado = {
-              renda: Number(dados.renda ?? 0),
-              fixas: Array.isArray(dados.fixas) ? dados.fixas : Object.values(dados.fixas || {}),
-              variaveis: Array.isArray(dados.variaveis) ? dados.variaveis : Object.values(dados.variaveis || {})
-            };
+
+            if (dados.meses && typeof dados.meses === "object") {
+              mesesData = {};
+              for (const [k, v] of Object.entries(dados.meses)) {
+                mesesData[k] = normalizarMes(v);
+              }
+              const chaves = Object.keys(mesesData).sort();
+              mesAtivo = dados.mesAtivo && mesesData[dados.mesAtivo]
+                ? dados.mesAtivo
+                : (chaves[chaves.length - 1] || chaveMesAtual());
+              estado = normalizarMes(mesesData[mesAtivo]);
+            } else {
+              // Migração automática da estrutura antiga (v1.1.x / v1.2.x) para mês a mês
+              const chaveInicial = chaveMesAtual();
+              const migrado = normalizarMes(dados);
+              mesesData = { [chaveInicial]: migrado };
+              mesAtivo = chaveInicial;
+              estado = structuredClone(migrado);
+              salvarNaNuvem();
+            }
+
             render();
             setSyncStatus("Sincronizado", true);
           } else {
-            let inicial = structuredClone(SIMULACAO_PADRAO);
+            const chaveInicial = chaveMesAtual();
+            let inicial = structuredClone(SIMULACAO_MES);
             try {
               const localAntigo = localStorage.getItem("financas_pro_local_v1");
-              if (localAntigo) inicial = JSON.parse(localAntigo);
+              if (localAntigo) inicial = normalizarMes(JSON.parse(localAntigo));
             } catch {}
-            estado = inicial;
+            mesesData = { [chaveInicial]: inicial };
+            mesAtivo = chaveInicial;
+            estado = structuredClone(inicial);
             salvarNaNuvem();
           }
         }, (err) => {
@@ -607,7 +804,7 @@
     window.sair = () => signOut(auth);
 
     window.editarRenda = () => {
-      const nova = prompt("Informe sua renda mensal total (R$):", estado.renda);
+      const nova = prompt(`Informe sua renda mensal para ${mesAtivo} (R$):`, estado.renda);
       if (nova === null) return;
       const num = parseFloat(String(nova).replace(",", "."));
       if (!isNaN(num) && num >= 0) {
@@ -711,11 +908,15 @@
     };
 
     window.exportarJSON = () => {
-      const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
+      const payload = {
+        mes: mesAtivo,
+        ...estado
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `orcamento-backup-${APP_VERSION}.json`;
+      a.download = `orcamento-${mesAtivo}-${APP_VERSION}.json`;
       a.click();
       URL.revokeObjectURL(url);
     };
@@ -728,7 +929,11 @@
         try {
           const dados = JSON.parse(reader.result);
           if (typeof dados.renda === "number" && Array.isArray(dados.fixas) && Array.isArray(dados.variaveis)) {
-            estado = dados;
+            const chaveAlvo = /^\d{4}-(0[1-9]|1[0-2])$/.test(dados.mes) ? dados.mes : mesAtivo;
+            mesesData[chaveAlvo] = normalizarMes(dados);
+            mesAtivo = chaveAlvo;
+            estado = structuredClone(mesesData[chaveAlvo]);
+            render();
             salvarNaNuvem();
           } else {
             alert("Arquivo JSON inválido.");
@@ -742,13 +947,16 @@
     };
 
     window.restaurarSimulacao = () => {
-      if (confirm("Deseja restaurar os dados de simulação na nuvem? Seus dados atuais serão substituídos.")) {
-        estado = structuredClone(SIMULACAO_PADRAO);
+      if (confirm(`Deseja restaurar os dados de simulação no mês ${mesAtivo}?`)) {
+        estado = structuredClone(SIMULACAO_MES);
+        render();
         salvarNaNuvem();
       }
     };
 
     function render() {
+      atualizarSeletorMeses();
+
       const totalFixas = estado.fixas.reduce((acc, f) => acc + Number(f.valor || 0), 0);
       const totalVariaveis = estado.variaveis.reduce((acc, v) => acc + Number(v.gasto || 0), 0);
       const comprometido = totalFixas + totalVariaveis;
@@ -772,7 +980,7 @@
       document.getElementById("countFixas").textContent = estado.fixas.length;
 
       if (!estado.fixas.length) {
-        listaFixas.innerHTML = `<div class="empty">Nenhuma conta fixa cadastrada.</div>`;
+        listaFixas.innerHTML = `<div class="empty">Nenhuma conta fixa cadastrada neste mês.</div>`;
       } else {
         const ordenadas = [...estado.fixas].sort((a, b) => a.dia - b.dia);
         listaFixas.innerHTML = ordenadas.map((f) => `
@@ -798,7 +1006,7 @@
       document.getElementById("countVariaveis").textContent = estado.variaveis.length;
 
       if (!estado.variaveis.length) {
-        listaVariaveis.innerHTML = `<div class="empty">Nenhuma categoria variável cadastrada.</div>`;
+        listaVariaveis.innerHTML = `<div class="empty">Nenhuma categoria variável cadastrada neste mês.</div>`;
       } else {
         listaVariaveis.innerHTML = estado.variaveis.map((v) => {
           const perc = v.limite > 0 ? Math.min(100, (v.gasto / v.limite) * 100) : 0;
