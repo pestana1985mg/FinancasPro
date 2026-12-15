@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' fill='%2338bdf8' font-family='sans-serif' font-weight='bold' font-size='220'%3ER%24%3C/text%3E%3C/svg%3E" />
   <title>FinançasPro — Controle Orçamentário</title>
   <style>
     :root {
@@ -113,6 +116,18 @@
       color: #062033;
       border-color: var(--accent);
       font-weight: 600;
+    }
+
+    button.install-btn {
+      background: rgba(34, 197, 94, 0.18);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.5);
+      font-weight: 600;
+    }
+
+    button.install-btn:hover {
+      background: rgba(34, 197, 94, 0.3);
+      border-color: #22c55e;
     }
 
     button.danger:hover {
@@ -347,13 +362,16 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.1.1</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.2.0</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
       <input type="password" id="loginPassword" placeholder="Sua senha" required />
       <button type="submit" class="primary" id="btnLogin">Entrar</button>
     </form>
+    <button type="button" class="install-btn hidden" id="btnInstallLogin" onclick="instalarPWA()" style="margin-top:10px;">
+      Instalar App no Dispositivo
+    </button>
     <div class="error-msg" id="loginError"></div>
   </div>
 
@@ -362,10 +380,11 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.1.1</span>
+        <span class="version-badge" id="appVersionBadge">v1.2.0</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
+        <button class="install-btn hidden" id="btnInstallHeader" onclick="instalarPWA()">Instalar App</button>
         <button onclick="exportarJSON()">Exportar JSON</button>
         <button onclick="document.getElementById('importFile').click()">Importar JSON</button>
         <input type="file" id="importFile" accept=".json" style="display:none" onchange="importarJSON(event)" />
@@ -434,11 +453,51 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.1.1";
+    const APP_VERSION = "v1.2.0";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
 
+    // =========================================================================
+    // PWA: REGISTRO DO SERVICE WORKER E CAPTURA DO PROMPT DE INSTALAÇÃO
+    // =========================================================================
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch((err) => {
+        console.warn("Falha ao registrar Service Worker:", err);
+      });
+    }
+
+    let deferredPrompt = null;
+    const btnInstallHeader = document.getElementById("btnInstallHeader");
+    const btnInstallLogin = document.getElementById("btnInstallLogin");
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      btnInstallHeader.classList.remove("hidden");
+      btnInstallLogin.classList.remove("hidden");
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredPrompt = null;
+      btnInstallHeader.classList.add("hidden");
+      btnInstallLogin.classList.add("hidden");
+    });
+
+    window.instalarPWA = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      if (outcome === "accepted") {
+        deferredPrompt = null;
+        btnInstallHeader.classList.add("hidden");
+        btnInstallLogin.classList.add("hidden");
+      }
+    };
+
+    // =========================================================================
+    // FIREBASE
+    // =========================================================================
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getDatabase(app);
