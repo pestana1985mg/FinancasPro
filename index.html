@@ -242,6 +242,17 @@
       padding: 14px;
     }
 
+    .kpi.kpi-button {
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .kpi.kpi-button:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
     .kpi .label {
       font-size: 0.8rem;
       color: var(--muted);
@@ -479,7 +490,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.1</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.2</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -497,7 +508,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.1</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.2</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -523,13 +534,6 @@
 
     <!-- ABA 1: ORÇAMENTO -->
     <div id="viewOrcamento">
-      <div class="section-toolbar">
-        <span style="font-size:0.85rem; color:var(--muted);">Resumo do mês</span>
-        <button type="button" id="btnAbrirCartoes" onclick="trocarAba('cartoes')">
-          Cartões de Crédito (<span id="valorBotaoCartoes">R$ 0,00</span>)
-        </button>
-      </div>
-
       <section class="kpis">
         <div class="kpi">
           <div class="label">Renda Mensal (clique para editar)</div>
@@ -548,6 +552,11 @@
         <div class="kpi">
           <div class="label">Saldo Restante</div>
           <div class="value" id="saldoRestante">R$ 0,00</div>
+        </div>
+        <div class="kpi kpi-button" role="button" tabindex="0" id="btnAbrirCartoes" onclick="trocarAba('cartoes')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();trocarAba('cartoes');}">
+          <div class="label">Cartões de Crédito (clique para ver)</div>
+          <div class="value" id="valorBotaoCartoes">R$ 0,00</div>
+          <div class="sub-note" id="detalheBotaoCartoes">0 cartões • 0 compras no mês</div>
         </div>
       </section>
 
@@ -662,7 +671,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.1";
+    const APP_VERSION = "v1.5.2";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -1481,6 +1490,8 @@
       }, 0);
 
       document.getElementById("valorBotaoCartoes").textContent = fmtBRL(somaParcelasGeral);
+      document.getElementById("detalheBotaoCartoes").textContent =
+        `${cartoes.length} ${cartoes.length === 1 ? "cartão" : "cartões"} • ${todasCompras.length} ${todasCompras.length === 1 ? "compra" : "compras"}`;
       document.getElementById("kpiQtdCartoes").textContent = cartoes.length;
       document.getElementById("labelKpiCompras").textContent = `Compras (${rotuloEscopo})`;
       document.getElementById("kpiQtdCompras").textContent = comprasFiltradas.length;
