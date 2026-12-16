@@ -108,7 +108,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px 14px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .month-controls {
@@ -116,6 +116,28 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border-color: var(--accent);
     }
 
     select {
@@ -398,7 +420,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.3.0</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.4.0</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -416,7 +438,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.3.0</span>
+        <span class="version-badge" id="appVersionBadge">v1.4.0</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -440,58 +462,120 @@
       <div style="font-size:0.8rem; color:var(--muted);" id="resumoMeses">0 meses salvos</div>
     </section>
 
-    <section class="kpis">
-      <div class="kpi">
-        <div class="label">Renda Mensal (clique para editar)</div>
-        <div class="value editable" id="rendaDisplay" onclick="editarRenda()">R$ 0,00</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Total Contas Fixas</div>
-        <div class="value" id="totalFixas">R$ 0,00</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Gasto em Contas Variáveis</div>
-        <div class="value" id="totalVariaveis">R$ 0,00</div>
-      </div>
-      <div class="kpi">
-        <div class="label">Saldo Restante</div>
-        <div class="value" id="saldoRestante">R$ 0,00</div>
-      </div>
-    </section>
+    <!-- NAVEGAÇÃO ENTRE ABAS -->
+    <nav class="tabs" aria-label="Seções do orçamento">
+      <button type="button" class="tab-btn active" id="tabOrcamento" onclick="trocarAba('orcamento')">
+        Orçamento (Fixas e Variáveis)
+      </button>
+      <button type="button" class="tab-btn" id="tabCartoes" onclick="trocarAba('cartoes')">
+        Cartões de Crédito <span class="badge" id="badgeTotalCartoes" style="margin-left:6px;">R$ 0,00</span>
+      </button>
+    </nav>
 
-    <section class="progress-wrap">
-      <div class="progress-top">
-        <span>Comprometimento da renda mensal</span>
-        <span id="pctComprometido">0%</span>
-      </div>
-      <div class="bar">
-        <div class="bar-fill" id="barraGeral"></div>
-      </div>
-    </section>
-
-    <main class="grid">
-      <section class="card">
-        <h2>Contas Fixas <span class="badge" id="countFixas">0</span></h2>
-        <form class="form-row" onsubmit="adicionarFixa(event)">
-          <input type="text" id="fixaNome" placeholder="Ex.: Aluguel, Internet" required />
-          <input type="number" id="fixaValor" placeholder="Valor (R$)" step="0.01" min="0" required />
-          <input type="number" id="fixaDia" placeholder="Dia venc." min="1" max="31" required />
-          <button type="submit" class="primary">+ Adicionar</button>
-        </form>
-        <div id="listaFixas"></div>
+    <!-- ABA 1: ORÇAMENTO -->
+    <div id="viewOrcamento">
+      <section class="kpis">
+        <div class="kpi">
+          <div class="label">Renda Mensal (clique para editar)</div>
+          <div class="value editable" id="rendaDisplay" onclick="editarRenda()">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Total Contas Fixas</div>
+          <div class="value" id="totalFixas">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Gasto em Contas Variáveis</div>
+          <div class="value" id="totalVariaveis">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Saldo Restante</div>
+          <div class="value" id="saldoRestante">R$ 0,00</div>
+        </div>
       </section>
 
-      <section class="card">
-        <h2>Contas Variáveis <span class="badge" id="countVariaveis">0</span></h2>
-        <form class="form-row" onsubmit="adicionarVariavel(event)">
-          <input type="text" id="varNome" placeholder="Ex.: Mercado, Combustível" required />
-          <input type="number" id="varLimite" placeholder="Teto mensal (R$)" step="0.01" min="0" required />
-          <input type="number" id="varGasto" placeholder="Gasto atual (R$)" step="0.01" min="0" value="0" />
-          <button type="submit" class="primary">+ Categoria</button>
-        </form>
-        <div id="listaVariaveis"></div>
+      <section class="progress-wrap">
+        <div class="progress-top">
+          <span>Comprometimento da renda mensal</span>
+          <span id="pctComprometido">0%</span>
+        </div>
+        <div class="bar">
+          <div class="bar-fill" id="barraGeral"></div>
+        </div>
       </section>
-    </main>
+
+      <main class="grid">
+        <section class="card">
+          <h2>Contas Fixas <span class="badge" id="countFixas">0</span></h2>
+          <form class="form-row" onsubmit="adicionarFixa(event)">
+            <input type="text" id="fixaNome" placeholder="Ex.: Aluguel, Internet" required />
+            <input type="number" id="fixaValor" placeholder="Valor (R$)" step="0.01" min="0" required />
+            <input type="number" id="fixaDia" placeholder="Dia venc." min="1" max="31" required />
+            <button type="submit" class="primary">+ Adicionar</button>
+          </form>
+          <div id="listaFixas"></div>
+        </section>
+
+        <section class="card">
+          <h2>Contas Variáveis <span class="badge" id="countVariaveis">0</span></h2>
+          <form class="form-row" onsubmit="adicionarVariavel(event)">
+            <input type="text" id="varNome" placeholder="Ex.: Mercado, Combustível" required />
+            <input type="number" id="varLimite" placeholder="Teto mensal (R$)" step="0.01" min="0" required />
+            <input type="number" id="varGasto" placeholder="Gasto atual (R$)" step="0.01" min="0" value="0" />
+            <button type="submit" class="primary">+ Categoria</button>
+          </form>
+          <div id="listaVariaveis"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ABA 2: CARTÕES DE CRÉDITO -->
+    <div id="viewCartoes" class="hidden">
+      <section class="kpis">
+        <div class="kpi">
+          <div class="label">Cartões Cadastrados</div>
+          <div class="value" id="kpiQtdCartoes">0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Compras / Parcelamentos Ativos</div>
+          <div class="value" id="kpiQtdCompras">0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Soma das Parcelas no Mês</div>
+          <div class="value" id="kpiParcelasMes">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Total Geral das Compras</div>
+          <div class="value" id="kpiTotalCompras">R$ 0,00</div>
+        </div>
+      </section>
+
+      <main class="grid">
+        <!-- Criar Cartão -->
+        <section class="card">
+          <h2>Meus Cartões <span class="badge" id="countCartoes">0</span></h2>
+          <form class="form-row" onsubmit="adicionarCartao(event)">
+            <input type="text" id="cartaoNome" placeholder="Nome (ex.: Nubank, Inter)" required />
+            <input type="number" id="cartaoLimite" placeholder="Limite (R$)" step="0.01" min="0" />
+            <input type="number" id="cartaoDiaVenc" placeholder="Dia venc." min="1" max="31" required />
+            <button type="submit" class="primary">+ Criar Cartão</button>
+          </form>
+          <div id="listaCartoes"></div>
+        </section>
+
+        <!-- Lançar Compra e Parcelas -->
+        <section class="card">
+          <h2>Compras no Cartão <span class="badge" id="countComprasCartao">0</span></h2>
+          <form class="form-row" onsubmit="adicionarCompraCartao(event)">
+            <select id="compraCartaoId" required style="flex: 1 1 130px;"></select>
+            <input type="text" id="compraDescricao" placeholder="Compra (ex.: Tênis, Peça)" required />
+            <input type="number" id="compraValor" placeholder="Valor total (R$)" step="0.01" min="0.01" required />
+            <input type="number" id="compraParcelas" placeholder="Parcelas" min="1" max="60" value="1" required />
+            <button type="submit" class="primary">+ Lançar Compra</button>
+          </form>
+          <div id="listaComprasCartao"></div>
+        </section>
+      </main>
+    </div>
   </div>
 
   <script type="module">
@@ -500,7 +584,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.3.0";
+    const APP_VERSION = "v1.4.0";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -543,7 +627,7 @@
     };
 
     // =========================================================================
-    // FIREBASE & CONTROLE MÊS A MÊS
+    // FIREBASE & CONTROLE MÊS A MÊS + CARTÕES DE CRÉDITO
     // =========================================================================
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -560,6 +644,12 @@
         { id: 1, nome: "Mercado / Feira", limite: 900, gasto: 540 },
         { id: 2, nome: "Combustível / Transporte", limite: 450, gasto: 280 },
         { id: 3, nome: "Lazer / Alimentação fora", limite: 300, gasto: 120 }
+      ],
+      cartoes: [
+        { id: 101, nome: "Cartão Principal", limite: 3500, diaVenc: 8 }
+      ],
+      comprasCartao: [
+        { id: 201, cartaoId: 101, descricao: "Compra exemplo", valorTotal: 600, parcelas: 3, parcelaAtual: 1 }
       ]
     };
 
@@ -577,10 +667,30 @@
     }
 
     function normalizarMes(dados) {
+      const cartoes = Array.isArray(dados?.cartoes) ? dados.cartoes : Object.values(dados?.cartoes || {});
+      const comprasRaw = Array.isArray(dados?.comprasCartao) ? dados.comprasCartao : Object.values(dados?.comprasCartao || {});
       return {
         renda: Number(dados?.renda ?? 0),
         fixas: Array.isArray(dados?.fixas) ? dados.fixas : Object.values(dados?.fixas || {}),
-        variaveis: Array.isArray(dados?.variaveis) ? dados.variaveis : Object.values(dados?.variaveis || {})
+        variaveis: Array.isArray(dados?.variaveis) ? dados.variaveis : Object.values(dados?.variaveis || {}),
+        cartoes: cartoes.map((c) => ({
+          id: Number(c.id),
+          nome: String(c.nome || "Cartão"),
+          limite: Number(c.limite || 0),
+          diaVenc: Number(c.diaVenc || 10)
+        })),
+        comprasCartao: comprasRaw.map((p) => {
+          const parcelas = Math.max(1, Number(p.parcelas || 1));
+          const parcelaAtual = Math.min(parcelas, Math.max(1, Number(p.parcelaAtual || 1)));
+          return {
+            id: Number(p.id),
+            cartaoId: Number(p.cartaoId),
+            descricao: String(p.descricao || "Compra"),
+            valorTotal: Number(p.valorTotal || 0),
+            parcelas,
+            parcelaAtual
+          };
+        })
       };
     }
 
@@ -588,6 +698,15 @@
     let mesAtivo = chaveMesAtual();
     let estado = structuredClone(SIMULACAO_MES);
     let userRef = null;
+    let abaAtiva = "orcamento";
+
+    window.trocarAba = (aba) => {
+      abaAtiva = aba;
+      document.getElementById("tabOrcamento").classList.toggle("active", aba === "orcamento");
+      document.getElementById("tabCartoes").classList.toggle("active", aba === "cartoes");
+      document.getElementById("viewOrcamento").classList.toggle("hidden", aba !== "orcamento");
+      document.getElementById("viewCartoes").classList.toggle("hidden", aba !== "cartoes");
+    };
 
     function setSyncStatus(texto, online = false) {
       const el = document.getElementById("syncStatus");
@@ -613,12 +732,9 @@
     function atualizarSeletorMeses() {
       const select = document.getElementById("seletorMes");
       const chaves = Object.keys(mesesData).sort();
-      if (!chaves.length) {
-        chaves.push(mesAtivo);
-      }
-      if (!mesesData[mesAtivo]) {
-        mesAtivo = chaves[chaves.length - 1];
-      }
+      if (!chaves.length) chaves.push(mesAtivo);
+      if (!mesesData[mesAtivo]) mesAtivo = chaves[chaves.length - 1];
+
       select.innerHTML = chaves
         .map((c) => `<option value="${c}" ${c === mesAtivo ? "selected" : ""}>${formatarNomeMes(c)}</option>`)
         .join("");
@@ -665,11 +781,19 @@
       }
 
       const copiarBase = confirm(
-        `Deseja copiar a renda, as contas fixas (marcadas como Pendente) e as categorias variáveis do mês atual (${mesAtivo}) para ${chaveLimpa}?`
+        `Deseja copiar a renda, contas fixas (Pendente), categorias variáveis (gasto zerado), cartões e compras em andamento de ${mesAtivo} para ${chaveLimpa}?`
       );
 
       let novoEstado;
       if (copiarBase) {
+        const comprasPendentes = (estado.comprasCartao || [])
+          .filter((p) => p.parcelaAtual < p.parcelas)
+          .map((p, idx) => ({
+            ...p,
+            id: Date.now() + 200 + idx,
+            parcelaAtual: p.parcelaAtual + 1
+          }));
+
         novoEstado = {
           renda: Number(estado.renda || 0),
           fixas: estado.fixas.map((f, idx) => ({
@@ -681,13 +805,17 @@
             ...v,
             id: Date.now() + 100 + idx,
             gasto: 0
-          }))
+          })),
+          cartoes: (estado.cartoes || []).map((c) => ({ ...c })),
+          comprasCartao: comprasPendentes
         };
       } else {
         novoEstado = {
           renda: Number(estado.renda || 0),
           fixas: [],
-          variaveis: []
+          variaveis: [],
+          cartoes: (estado.cartoes || []).map((c) => ({ ...c })),
+          comprasCartao: []
         };
       }
 
@@ -759,7 +887,6 @@
                 : (chaves[chaves.length - 1] || chaveMesAtual());
               estado = normalizarMes(mesesData[mesAtivo]);
             } else {
-              // Migração automática da estrutura antiga (v1.1.x / v1.2.x) para mês a mês
               const chaveInicial = chaveMesAtual();
               const migrado = normalizarMes(dados);
               mesesData = { [chaveInicial]: migrado };
@@ -907,6 +1034,80 @@
       salvarNaNuvem();
     };
 
+    // =========================================================================
+    // FUNÇÕES DE CARTÕES DE CRÉDITO E COMPRAS PARCELADAS
+    // =========================================================================
+    window.adicionarCartao = (e) => {
+      e.preventDefault();
+      const nome = document.getElementById("cartaoNome").value.trim();
+      const limite = parseFloat(document.getElementById("cartaoLimite").value || "0");
+      const diaVenc = parseInt(document.getElementById("cartaoDiaVenc").value, 10);
+      if (!nome || isNaN(diaVenc)) return;
+
+      estado.cartoes.push({
+        id: Date.now(),
+        nome,
+        limite: isNaN(limite) || limite < 0 ? 0 : limite,
+        diaVenc: Math.min(31, Math.max(1, diaVenc))
+      });
+
+      e.target.reset();
+      render();
+      salvarNaNuvem();
+    };
+
+    window.excluirCartao = (id) => {
+      if (!confirm("Excluir este cartão também removerá as compras vinculadas a ele neste mês. Continuar?")) return;
+      estado.cartoes = estado.cartoes.filter((c) => c.id !== id);
+      estado.comprasCartao = estado.comprasCartao.filter((p) => p.cartaoId !== id);
+      render();
+      salvarNaNuvem();
+    };
+
+    window.adicionarCompraCartao = (e) => {
+      e.preventDefault();
+      const cartaoId = Number(document.getElementById("compraCartaoId").value);
+      const descricao = document.getElementById("compraDescricao").value.trim();
+      const valorTotal = parseFloat(document.getElementById("compraValor").value);
+      const parcelas = parseInt(document.getElementById("compraParcelas").value, 10);
+
+      if (!cartaoId || !estado.cartoes.some((c) => c.id === cartaoId)) {
+        alert("Crie ou selecione um cartão de crédito primeiro.");
+        return;
+      }
+      if (!descricao || isNaN(valorTotal) || valorTotal <= 0 || isNaN(parcelas) || parcelas < 1) return;
+
+      estado.comprasCartao.push({
+        id: Date.now(),
+        cartaoId,
+        descricao,
+        valorTotal,
+        parcelas: Math.min(60, parcelas),
+        parcelaAtual: 1
+      });
+
+      e.target.reset();
+      document.getElementById("compraParcelas").value = "1";
+      render();
+      salvarNaNuvem();
+    };
+
+    window.avancarParcela = (id) => {
+      const compra = estado.comprasCartao.find((p) => p.id === id);
+      if (!compra) return;
+      if (compra.parcelaAtual < compra.parcelas) {
+        compra.parcelaAtual += 1;
+        render();
+        salvarNaNuvem();
+      }
+    };
+
+    window.excluirCompraCartao = (id) => {
+      estado.comprasCartao = estado.comprasCartao.filter((p) => p.id !== id);
+      render();
+      salvarNaNuvem();
+    };
+
     window.exportarJSON = () => {
       const payload = {
         mes: mesAtivo,
@@ -976,6 +1177,7 @@
       barraGeral.style.width = `${pct}%`;
       barraGeral.style.background = pct > 90 ? "var(--danger)" : pct > 70 ? "var(--warn)" : "var(--ok)";
 
+      // Fixas
       const listaFixas = document.getElementById("listaFixas");
       document.getElementById("countFixas").textContent = estado.fixas.length;
 
@@ -1002,6 +1204,7 @@
         `).join("");
       }
 
+      // Variáveis
       const listaVariaveis = document.getElementById("listaVariaveis");
       document.getElementById("countVariaveis").textContent = estado.variaveis.length;
 
@@ -1026,6 +1229,93 @@
               </div>
               <div class="mini-bar">
                 <div style="width:${perc}%; background:${cor};"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // Cartões de Crédito
+      const cartoes = estado.cartoes || [];
+      const compras = estado.comprasCartao || [];
+
+      const selectCartao = document.getElementById("compraCartaoId");
+      if (!cartoes.length) {
+        selectCartao.innerHTML = `<option value="">Crie um cartão primeiro</option>`;
+      } else {
+        const valorAtualSelect = selectCartao.value;
+        selectCartao.innerHTML = cartoes
+          .map((c) => `<option value="${c.id}">${c.nome}</option>`)
+          .join("");
+        if (cartoes.some((c) => String(c.id) === String(valorAtualSelect))) {
+          selectCartao.value = valorAtualSelect;
+        }
+      }
+
+      const somaParcelasMes = compras.reduce((acc, p) => {
+        const parc = p.parcelas > 0 ? Number(p.valorTotal || 0) / p.parcelas : 0;
+        return acc + parc;
+      }, 0);
+
+      const somaTotalCompras = compras.reduce((acc, p) => acc + Number(p.valorTotal || 0), 0);
+
+      document.getElementById("badgeTotalCartoes").textContent = fmtBRL(somaParcelasMes);
+      document.getElementById("kpiQtdCartoes").textContent = cartoes.length;
+      document.getElementById("kpiQtdCompras").textContent = compras.length;
+      document.getElementById("kpiParcelasMes").textContent = fmtBRL(somaParcelasMes);
+      document.getElementById("kpiTotalCompras").textContent = fmtBRL(somaTotalCompras);
+      document.getElementById("countCartoes").textContent = cartoes.length;
+      document.getElementById("countComprasCartao").textContent = compras.length;
+
+      const listaCartoes = document.getElementById("listaCartoes");
+      if (!cartoes.length) {
+        listaCartoes.innerHTML = `<div class="empty">Nenhum cartão cadastrado neste mês.</div>`;
+      } else {
+        listaCartoes.innerHTML = cartoes.map((c) => {
+          const totalNoCartao = compras
+            .filter((p) => Number(p.cartaoId) === Number(c.id))
+            .reduce((acc, p) => acc + Number(p.valorTotal || 0), 0);
+          const limiteTexto = c.limite > 0 ? `Limite: ${fmtBRL(c.limite)}` : "Limite não informado";
+          return `
+            <div class="item">
+              <div class="item-top">
+                <div>
+                  <div class="item-title">${c.nome}</div>
+                  <div class="item-meta">Venc. dia ${c.diaVenc} • ${limiteTexto} • Compras: <strong>${fmtBRL(totalNoCartao)}</strong></div>
+                </div>
+                <div class="item-actions">
+                  <button class="danger" onclick="excluirCartao(${c.id})">✕</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const listaCompras = document.getElementById("listaComprasCartao");
+      if (!compras.length) {
+        listaCompras.innerHTML = `<div class="empty">Nenhuma compra lançada no cartão neste mês.</div>`;
+      } else {
+        listaCompras.innerHTML = compras.map((p) => {
+          const cartao = cartoes.find((c) => Number(c.id) === Number(p.cartaoId));
+          const nomeCartao = cartao ? cartao.nome : "Cartão";
+          const valorParcela = p.parcelas > 0 ? Number(p.valorTotal || 0) / p.parcelas : 0;
+          const concluida = p.parcelaAtual >= p.parcelas;
+          return `
+            <div class="item">
+              <div class="item-top">
+                <div>
+                  <div class="item-title">${p.descricao}</div>
+                  <div class="item-meta">
+                    ${nomeCartao} • Parcela <strong>${p.parcelaAtual}/${p.parcelas}</strong> de <strong>${fmtBRL(valorParcela)}</strong> (Total: ${fmtBRL(p.valorTotal)})
+                  </div>
+                </div>
+                <div class="item-actions">
+                  <button class="status-btn ${concluida ? "status-pago" : "status-pendente"}" onclick="avancarParcela(${p.id})" ${concluida ? "disabled" : ""}>
+                    ${concluida ? "Quitada" : "+1 Parcela"}
+                  </button>
+                  <button class="danger" onclick="excluirCompraCartao(${p.id})">✕</button>
+                </div>
               </div>
             </div>
           `;
