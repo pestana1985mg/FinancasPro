@@ -266,6 +266,12 @@
       font-weight: 700;
     }
 
+    .kpi .sub-note {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
     .kpi .value.editable {
       cursor: pointer;
       text-decoration: underline dotted var(--accent);
@@ -419,17 +425,58 @@
       border-color: rgba(245, 158, 11, 0.4);
     }
 
-    .mini-bar {
-      margin-top: 8px;
-      height: 7px;
-      background: #1e293b;
+    /* Gráfico de linha horizontal em 3 zonas de cor (0-60% verde, 60-80% amarelo, 80-100% vermelho) */
+    .var-chart-wrap {
+      margin-top: 10px;
+    }
+
+    .var-chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.73rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .var-chart-track {
+      position: relative;
+      height: 12px;
       border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        rgba(34, 197, 94, 0.22) 0%,
+        rgba(34, 197, 94, 0.22) 60%,
+        rgba(245, 158, 11, 0.24) 60%,
+        rgba(245, 158, 11, 0.24) 80%,
+        rgba(239, 68, 68, 0.24) 80%,
+        rgba(239, 68, 68, 0.24) 100%
+      );
+      border: 1px solid #334155;
       overflow: hidden;
     }
 
-    .mini-bar > div {
+    .var-chart-fill {
       height: 100%;
-      transition: width 0.2s ease;
+      border-radius: 999px;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .var-chart-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(248, 250, 252, 0.45);
+      pointer-events: none;
+    }
+
+    .var-chart-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--muted);
+      margin-top: 3px;
     }
 
     .empty {
@@ -445,7 +492,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.4.2</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.0</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -463,7 +510,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.4.2</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.0</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -505,12 +552,14 @@
           <div class="value editable" id="rendaDisplay" onclick="editarRenda()">R$ 0,00</div>
         </div>
         <div class="kpi">
-          <div class="label">Total Contas Fixas</div>
+          <div class="label">Total Contas Fixas (+ Tetos Variáveis)</div>
           <div class="value" id="totalFixas">R$ 0,00</div>
+          <div class="sub-note" id="detalheTotalFixas">Fixas: R$ 0,00 • Tetos var.: R$ 0,00</div>
         </div>
         <div class="kpi">
           <div class="label">Gasto em Contas Variáveis</div>
           <div class="value" id="totalVariaveis">R$ 0,00</div>
+          <div class="sub-note" id="detalheTotalVariaveis">De R$ 0,00 reservados nos tetos</div>
         </div>
         <div class="kpi">
           <div class="label">Saldo Restante</div>
@@ -520,7 +569,7 @@
 
       <section class="progress-wrap">
         <div class="progress-top">
-          <span>Comprometimento da renda mensal</span>
+          <span>Comprometimento da renda mensal (fixas + tetos reservados)</span>
           <span id="pctComprometido">0%</span>
         </div>
         <div class="bar">
@@ -541,7 +590,13 @@
         </section>
 
         <section class="card">
-          <h2>Contas Variáveis <span class="badge" id="countVariaveis">0</span></h2>
+          <h2>
+            <span>Contas Variáveis</span>
+            <span style="display:flex; align-items:center; gap:6px;">
+              <span style="font-size:0.72rem; color:var(--muted);">≤60% Verde • 60–80% Amarelo • &gt;80% Vermelho</span>
+              <span class="badge" id="countVariaveis">0</span>
+            </span>
+          </h2>
           <form class="form-row" onsubmit="adicionarVariavel(event)">
             <input type="text" id="varNome" placeholder="Ex.: Mercado, Combustível" required />
             <input type="number" id="varLimite" placeholder="Teto mensal (R$)" step="0.01" min="0" required />
@@ -618,7 +673,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.4.2";
+    const APP_VERSION = "v1.5.0";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -735,7 +790,6 @@
     let estado = structuredClone(SIMULACAO_MES);
     let userRef = null;
     let abaAtiva = "orcamento";
-    // "todos" ou ID numérico de um cartão específico
     let cartaoSelecionadoFiltro = null;
 
     window.trocarAba = (aba) => {
@@ -1276,15 +1330,28 @@
       atualizarSeletorMeses();
       garantirCartaoPadraoFiltro();
 
-      const totalFixas = estado.fixas.reduce((acc, f) => acc + Number(f.valor || 0), 0);
-      const totalVariaveis = estado.variaveis.reduce((acc, v) => acc + Number(v.gasto || 0), 0);
-      const comprometido = totalFixas + totalVariaveis;
+      const somaFixasPuras = estado.fixas.reduce((acc, f) => acc + Number(f.valor || 0), 0);
+      const somaTetosVariaveis = estado.variaveis.reduce((acc, v) => acc + Number(v.limite || 0), 0);
+      const totalFixasComTetos = somaFixasPuras + somaTetosVariaveis;
+
+      const totalVariaveisGasto = estado.variaveis.reduce((acc, v) => acc + Number(v.gasto || 0), 0);
+      const excedenteVariaveis = estado.variaveis.reduce(
+        (acc, v) => acc + Math.max(0, Number(v.gasto || 0) - Number(v.limite || 0)),
+        0
+      );
+
+      const comprometido = totalFixasComTetos + excedenteVariaveis;
       const saldo = Number(estado.renda || 0) - comprometido;
       const pct = estado.renda > 0 ? Math.min(100, (comprometido / estado.renda) * 100) : 0;
 
       document.getElementById("rendaDisplay").textContent = fmtBRL(estado.renda);
-      document.getElementById("totalFixas").textContent = fmtBRL(totalFixas);
-      document.getElementById("totalVariaveis").textContent = fmtBRL(totalVariaveis);
+      document.getElementById("totalFixas").textContent = fmtBRL(totalFixasComTetos);
+      document.getElementById("detalheTotalFixas").textContent =
+        `Fixas: ${fmtBRL(somaFixasPuras)} + Tetos var.: ${fmtBRL(somaTetosVariaveis)}`;
+
+      document.getElementById("totalVariaveis").textContent = fmtBRL(totalVariaveisGasto);
+      document.getElementById("detalheTotalVariaveis").textContent =
+        `De ${fmtBRL(somaTetosVariaveis)} reservados nos tetos`;
 
       const saldoEl = document.getElementById("saldoRestante");
       saldoEl.textContent = fmtBRL(saldo);
@@ -1322,7 +1389,7 @@
         `).join("");
       }
 
-      // Variáveis
+      // Variáveis com gráfico de linha horizontal em 3 cores (<=60% verde, 60-80% amarelo, >80% vermelho)
       const listaVariaveis = document.getElementById("listaVariaveis");
       document.getElementById("countVariaveis").textContent = estado.variaveis.length;
 
@@ -1330,14 +1397,25 @@
         listaVariaveis.innerHTML = `<div class="empty">Nenhuma categoria variável cadastrada neste mês.</div>`;
       } else {
         listaVariaveis.innerHTML = estado.variaveis.map((v) => {
-          const perc = v.limite > 0 ? Math.min(100, (v.gasto / v.limite) * 100) : 0;
-          const cor = v.gasto > v.limite ? "var(--danger)" : perc >= 80 ? "var(--warn)" : "var(--accent)";
+          const percReal = v.limite > 0 ? (v.gasto / v.limite) * 100 : (v.gasto > 0 ? 100 : 0);
+          const percBarra = Math.min(100, Math.max(0, percReal));
+
+          let cor = "var(--ok)";
+          let faixaTexto = "Zona Verde (até 60%)";
+          if (percReal > 80) {
+            cor = "var(--danger)";
+            faixaTexto = "Zona Vermelha (acima de 80%)";
+          } else if (percReal > 60) {
+            cor = "var(--warn)";
+            faixaTexto = "Zona Amarela (60% a 80%)";
+          }
+
           return `
             <div class="item">
               <div class="item-top">
                 <div>
                   <div class="item-title">${v.nome}</div>
-                  <div class="item-meta">Gasto: <strong>${fmtBRL(v.gasto)}</strong> de ${fmtBRL(v.limite)}</div>
+                  <div class="item-meta">Gasto: <strong>${fmtBRL(v.gasto)}</strong> de ${fmtBRL(v.limite)} (teto somado nas fixas)</div>
                 </div>
                 <div class="item-actions">
                   <button class="primary" onclick="somarGasto(${v.id})">+ Gasto</button>
@@ -1345,8 +1423,23 @@
                   <button class="danger" onclick="excluirVariavel(${v.id})">✕</button>
                 </div>
               </div>
-              <div class="mini-bar">
-                <div style="width:${perc}%; background:${cor};"></div>
+
+              <div class="var-chart-wrap">
+                <div class="var-chart-header">
+                  <span style="color:${cor}; font-weight:600;">${faixaTexto}</span>
+                  <span style="color:${cor}; font-weight:700;">${percReal.toFixed(1)}%</span>
+                </div>
+                <div class="var-chart-track">
+                  <div class="var-chart-fill" style="width:${percBarra}%; background:${cor};"></div>
+                  <div class="var-chart-marker" style="left:60%;" title="60%"></div>
+                  <div class="var-chart-marker" style="left:80%;" title="80%"></div>
+                </div>
+                <div class="var-chart-scale">
+                  <span>0%</span>
+                  <span>60%</span>
+                  <span>80%</span>
+                  <span>100%</span>
+                </div>
               </div>
             </div>
           `;
