@@ -281,7 +281,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px 14px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .progress-top {
@@ -490,7 +490,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.2</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.3</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -508,7 +508,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.2</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.3</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -532,22 +532,22 @@
       <div style="font-size:0.8rem; color:var(--muted);" id="resumoMeses">0 meses salvos</div>
     </section>
 
-    <!-- ABA 1: ORÇAMENTO -->
+    <!-- VISÃO INICIAL (RESUMO + BLOCOS DE ACESSO) -->
     <div id="viewOrcamento">
       <section class="kpis">
         <div class="kpi">
           <div class="label">Renda Mensal (clique para editar)</div>
           <div class="value editable" id="rendaDisplay" onclick="editarRenda()">R$ 0,00</div>
         </div>
-        <div class="kpi">
+        <div class="kpi kpi-button" role="button" tabindex="0" id="btnAbrirFixas" onclick="trocarAba('fixas')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();trocarAba('fixas');}">
           <div class="label">Total Contas Fixas (+ Tetos Variáveis)</div>
           <div class="value" id="totalFixas">R$ 0,00</div>
-          <div class="sub-note" id="detalheTotalFixas">Fixas: R$ 0,00 + Tetos var.: R$ 0,00</div>
+          <div class="sub-note" id="detalheTotalFixas">Fixas: R$ 0,00 + Tetos var.: R$ 0,00 • Clique para ver</div>
         </div>
-        <div class="kpi">
+        <div class="kpi kpi-button" role="button" tabindex="0" id="btnAbrirVariaveis" onclick="trocarAba('variaveis')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();trocarAba('variaveis');}">
           <div class="label">Gasto em Contas Variáveis</div>
           <div class="value" id="totalVariaveis">R$ 0,00</div>
-          <div class="sub-note" id="detalheTotalVariaveis">De R$ 0,00 reservados nos tetos</div>
+          <div class="sub-note" id="detalheTotalVariaveis">De R$ 0,00 reservados nos tetos • Clique para ver</div>
         </div>
         <div class="kpi">
           <div class="label">Saldo Restante</div>
@@ -569,43 +569,95 @@
           <div class="bar-fill" id="barraGeral"></div>
         </div>
       </section>
-
-      <main class="grid">
-        <section class="card">
-          <h2>Contas Fixas <span class="badge" id="countFixas">0</span></h2>
-          <form class="form-row" onsubmit="adicionarFixa(event)">
-            <input type="text" id="fixaNome" placeholder="Ex.: Aluguel, Internet" required />
-            <input type="number" id="fixaValor" placeholder="Valor (R$)" step="0.01" min="0" required />
-            <input type="number" id="fixaDia" placeholder="Dia venc." min="1" max="31" required />
-            <button type="submit" class="primary">+ Adicionar</button>
-          </form>
-          <div id="listaFixas"></div>
-        </section>
-
-        <section class="card">
-          <h2>
-            <span>Contas Variáveis</span>
-            <span style="display:flex; align-items:center; gap:6px;">
-              <span style="font-size:0.72rem; color:var(--muted);">≤60% Verde • 60–80% Amarelo • &gt;80% Vermelho</span>
-              <span class="badge" id="countVariaveis">0</span>
-            </span>
-          </h2>
-          <form class="form-row" onsubmit="adicionarVariavel(event)">
-            <input type="text" id="varNome" placeholder="Ex.: Mercado, Combustível" required />
-            <input type="number" id="varLimite" placeholder="Teto mensal (R$)" step="0.01" min="0" required />
-            <input type="number" id="varGasto" placeholder="Gasto atual (R$)" step="0.01" min="0" value="0" />
-            <button type="submit" class="primary">+ Categoria</button>
-          </form>
-          <div id="listaVariaveis"></div>
-        </section>
-      </main>
     </div>
 
-    <!-- ABA 2: CARTÕES DE CRÉDITO -->
+    <!-- DETALHE: CONTAS FIXAS -->
+    <div id="viewFixas" class="hidden">
+      <div class="section-toolbar">
+        <span style="font-size:0.85rem; color:var(--muted);">Contas Fixas</span>
+        <button type="button" onclick="trocarAba('orcamento')">Voltar ao Resumo</button>
+      </div>
+
+      <section class="kpis">
+        <div class="kpi">
+          <div class="label">Contas Fixas Cadastradas</div>
+          <div class="value" id="kpiQtdFixas">0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Soma das Contas Fixas</div>
+          <div class="value" id="kpiSomaFixasPuras">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Tetos Variáveis Reservados</div>
+          <div class="value" id="kpiSomaTetosFixas">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Total Reservado (Fixas + Tetos)</div>
+          <div class="value" id="kpiTotalFixasComTetos">R$ 0,00</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Contas Fixas <span class="badge" id="countFixas">0</span></h2>
+        <form class="form-row" onsubmit="adicionarFixa(event)">
+          <input type="text" id="fixaNome" placeholder="Ex.: Aluguel, Internet" required />
+          <input type="number" id="fixaValor" placeholder="Valor (R$)" step="0.01" min="0" required />
+          <input type="number" id="fixaDia" placeholder="Dia venc." min="1" max="31" required />
+          <button type="submit" class="primary">+ Adicionar</button>
+        </form>
+        <div id="listaFixas"></div>
+      </section>
+    </div>
+
+    <!-- DETALHE: CONTAS VARIÁVEIS -->
+    <div id="viewVariaveis" class="hidden">
+      <div class="section-toolbar">
+        <span style="font-size:0.85rem; color:var(--muted);">Contas Variáveis</span>
+        <button type="button" onclick="trocarAba('orcamento')">Voltar ao Resumo</button>
+      </div>
+
+      <section class="kpis">
+        <div class="kpi">
+          <div class="label">Categorias Variáveis</div>
+          <div class="value" id="kpiQtdVariaveis">0</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Total Reservado em Tetos</div>
+          <div class="value" id="kpiTotalTetosVariaveis">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Gasto Atual Acumulado</div>
+          <div class="value" id="kpiTotalGastoVariaveis">R$ 0,00</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Disponível nos Tetos</div>
+          <div class="value" id="kpiDisponivelVariaveis">R$ 0,00</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>Contas Variáveis</span>
+          <span style="display:flex; align-items:center; gap:6px;">
+            <span style="font-size:0.72rem; color:var(--muted);">≤60% Verde • 60–80% Amarelo • &gt;80% Vermelho</span>
+            <span class="badge" id="countVariaveis">0</span>
+          </span>
+        </h2>
+        <form class="form-row" onsubmit="adicionarVariavel(event)">
+          <input type="text" id="varNome" placeholder="Ex.: Mercado, Combustível" required />
+          <input type="number" id="varLimite" placeholder="Teto mensal (R$)" step="0.01" min="0" required />
+          <input type="number" id="varGasto" placeholder="Gasto atual (R$)" step="0.01" min="0" value="0" />
+          <button type="submit" class="primary">+ Categoria</button>
+        </form>
+        <div id="listaVariaveis"></div>
+      </section>
+    </div>
+
+    <!-- DETALHE: CARTÕES DE CRÉDITO -->
     <div id="viewCartoes" class="hidden">
       <div class="section-toolbar">
         <span style="font-size:0.85rem; color:var(--muted);">Cartões de Crédito</span>
-        <button type="button" onclick="trocarAba('orcamento')">Voltar ao Orçamento</button>
+        <button type="button" onclick="trocarAba('orcamento')">Voltar ao Resumo</button>
       </div>
 
       <section class="kpis">
@@ -671,7 +723,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.2";
+    const APP_VERSION = "v1.5.3";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -793,11 +845,13 @@
     window.trocarAba = (aba) => {
       abaAtiva = aba;
       document.getElementById("viewOrcamento").classList.toggle("hidden", aba !== "orcamento");
+      document.getElementById("viewFixas").classList.toggle("hidden", aba !== "fixas");
+      document.getElementById("viewVariaveis").classList.toggle("hidden", aba !== "variaveis");
       document.getElementById("viewCartoes").classList.toggle("hidden", aba !== "cartoes");
       if (aba === "cartoes") {
         garantirCartaoPadraoFiltro();
-        render();
       }
+      render();
     };
 
     function garantirCartaoPadraoFiltro() {
@@ -1331,6 +1385,7 @@
       const totalFixasComTetos = somaFixasPuras + somaTetosVariaveis;
 
       const totalVariaveisGasto = estado.variaveis.reduce((acc, v) => acc + Number(v.gasto || 0), 0);
+      const disponivelVariaveis = Math.max(0, somaTetosVariaveis - totalVariaveisGasto);
       const excedenteVariaveis = estado.variaveis.reduce(
         (acc, v) => acc + Math.max(0, Number(v.gasto || 0) - Number(v.limite || 0)),
         0
@@ -1343,11 +1398,11 @@
       document.getElementById("rendaDisplay").textContent = fmtBRL(estado.renda);
       document.getElementById("totalFixas").textContent = fmtBRL(totalFixasComTetos);
       document.getElementById("detalheTotalFixas").textContent =
-        `Fixas: ${fmtBRL(somaFixasPuras)} + Tetos var.: ${fmtBRL(somaTetosVariaveis)}`;
+        `Fixas: ${fmtBRL(somaFixasPuras)} + Tetos var.: ${fmtBRL(somaTetosVariaveis)} • Clique para ver`;
 
       document.getElementById("totalVariaveis").textContent = fmtBRL(totalVariaveisGasto);
       document.getElementById("detalheTotalVariaveis").textContent =
-        `De ${fmtBRL(somaTetosVariaveis)} reservados nos tetos`;
+        `De ${fmtBRL(somaTetosVariaveis)} reservados nos tetos • Clique para ver`;
 
       const saldoEl = document.getElementById("saldoRestante");
       saldoEl.textContent = fmtBRL(saldo);
@@ -1357,6 +1412,12 @@
       const barraGeral = document.getElementById("barraGeral");
       barraGeral.style.width = `${pct}%`;
       barraGeral.style.background = pct > 90 ? "var(--danger)" : pct > 70 ? "var(--warn)" : "var(--ok)";
+
+      // KPIs da tela de Contas Fixas
+      document.getElementById("kpiQtdFixas").textContent = estado.fixas.length;
+      document.getElementById("kpiSomaFixasPuras").textContent = fmtBRL(somaFixasPuras);
+      document.getElementById("kpiSomaTetosFixas").textContent = fmtBRL(somaTetosVariaveis);
+      document.getElementById("kpiTotalFixasComTetos").textContent = fmtBRL(totalFixasComTetos);
 
       // Fixas
       const listaFixas = document.getElementById("listaFixas");
@@ -1384,6 +1445,12 @@
           </div>
         `).join("");
       }
+
+      // KPIs da tela de Contas Variáveis
+      document.getElementById("kpiQtdVariaveis").textContent = estado.variaveis.length;
+      document.getElementById("kpiTotalTetosVariaveis").textContent = fmtBRL(somaTetosVariaveis);
+      document.getElementById("kpiTotalGastoVariaveis").textContent = fmtBRL(totalVariaveisGasto);
+      document.getElementById("kpiDisponivelVariaveis").textContent = fmtBRL(disponivelVariaveis);
 
       // Variáveis com gráfico de linha horizontal em 3 cores (<=60% verde, 60-80% amarelo, >80% vermelho)
       const listaVariaveis = document.getElementById("listaVariaveis");
