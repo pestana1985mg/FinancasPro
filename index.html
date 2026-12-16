@@ -167,7 +167,12 @@
       transition: 0.15s ease;
     }
 
-    button:hover { border-color: var(--accent); }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
 
     button.primary {
       background: var(--accent);
@@ -188,7 +193,7 @@
       border-color: #22c55e;
     }
 
-    button.danger:hover {
+    button.danger:hover:not(:disabled) {
       border-color: var(--danger);
       color: #fca5a5;
     }
@@ -420,7 +425,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.4.0</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.4.1</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -438,7 +443,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.4.0</span>
+        <span class="version-badge" id="appVersionBadge">v1.4.1</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -584,7 +589,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.4.0";
+    const APP_VERSION = "v1.4.1";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -1102,6 +1107,24 @@
       }
     };
 
+    window.corrigirParcelaAtual = (id) => {
+      const compra = estado.comprasCartao.find((p) => p.id === id);
+      if (!compra) return;
+      const resposta = prompt(
+        `Corrigir parcela atual de "${compra.descricao}" (digite de 1 a ${compra.parcelas}):`,
+        compra.parcelaAtual
+      );
+      if (resposta === null) return;
+      const novaParcela = parseInt(String(resposta).trim(), 10);
+      if (isNaN(novaParcela) || novaParcela < 1 || novaParcela > compra.parcelas) {
+        alert(`Digite um número inteiro entre 1 e ${compra.parcelas}.`);
+        return;
+      }
+      compra.parcelaAtual = novaParcela;
+      render();
+      salvarNaNuvem();
+    };
+
     window.excluirCompraCartao = (id) => {
       estado.comprasCartao = estado.comprasCartao.filter((p) => p.id !== id);
       render();
@@ -1314,6 +1337,7 @@
                   <button class="status-btn ${concluida ? "status-pago" : "status-pendente"}" onclick="avancarParcela(${p.id})" ${concluida ? "disabled" : ""}>
                     ${concluida ? "Quitada" : "+1 Parcela"}
                   </button>
+                  <button onclick="corrigirParcelaAtual(${p.id})">Parcela</button>
                   <button class="danger" onclick="excluirCompraCartao(${p.id})">✕</button>
                 </div>
               </div>
