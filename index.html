@@ -118,26 +118,13 @@
       gap: 8px;
     }
 
-    .tabs {
+    .section-toolbar {
       display: flex;
-      gap: 8px;
-      margin-bottom: 16px;
       flex-wrap: wrap;
-    }
-
-    .tab-btn {
-      padding: 9px 16px;
-      border-radius: 10px;
-      font-weight: 600;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-
-    .tab-btn.active {
-      background: rgba(56, 189, 248, 0.16);
-      color: var(--accent);
-      border-color: var(--accent);
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
     }
 
     select {
@@ -492,7 +479,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.0</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.1</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -510,7 +497,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.0</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.1</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -534,18 +521,15 @@
       <div style="font-size:0.8rem; color:var(--muted);" id="resumoMeses">0 meses salvos</div>
     </section>
 
-    <!-- NAVEGAÇÃO ENTRE ABAS -->
-    <nav class="tabs" aria-label="Seções do orçamento">
-      <button type="button" class="tab-btn active" id="tabOrcamento" onclick="trocarAba('orcamento')">
-        Orçamento (Fixas e Variáveis)
-      </button>
-      <button type="button" class="tab-btn" id="tabCartoes" onclick="trocarAba('cartoes')">
-        Cartões de Crédito <span class="badge" id="badgeTotalCartoes" style="margin-left:6px;">R$ 0,00</span>
-      </button>
-    </nav>
-
     <!-- ABA 1: ORÇAMENTO -->
     <div id="viewOrcamento">
+      <div class="section-toolbar">
+        <span style="font-size:0.85rem; color:var(--muted);">Resumo do mês</span>
+        <button type="button" id="btnAbrirCartoes" onclick="trocarAba('cartoes')">
+          Cartões de Crédito (<span id="valorBotaoCartoes">R$ 0,00</span>)
+        </button>
+      </div>
+
       <section class="kpis">
         <div class="kpi">
           <div class="label">Renda Mensal (clique para editar)</div>
@@ -554,7 +538,7 @@
         <div class="kpi">
           <div class="label">Total Contas Fixas (+ Tetos Variáveis)</div>
           <div class="value" id="totalFixas">R$ 0,00</div>
-          <div class="sub-note" id="detalheTotalFixas">Fixas: R$ 0,00 • Tetos var.: R$ 0,00</div>
+          <div class="sub-note" id="detalheTotalFixas">Fixas: R$ 0,00 + Tetos var.: R$ 0,00</div>
         </div>
         <div class="kpi">
           <div class="label">Gasto em Contas Variáveis</div>
@@ -610,6 +594,11 @@
 
     <!-- ABA 2: CARTÕES DE CRÉDITO -->
     <div id="viewCartoes" class="hidden">
+      <div class="section-toolbar">
+        <span style="font-size:0.85rem; color:var(--muted);">Cartões de Crédito</span>
+        <button type="button" onclick="trocarAba('orcamento')">Voltar ao Orçamento</button>
+      </div>
+
       <section class="kpis">
         <div class="kpi">
           <div class="label">Cartões Cadastrados</div>
@@ -673,7 +662,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.0";
+    const APP_VERSION = "v1.5.1";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -794,8 +783,6 @@
 
     window.trocarAba = (aba) => {
       abaAtiva = aba;
-      document.getElementById("tabOrcamento").classList.toggle("active", aba === "orcamento");
-      document.getElementById("tabCartoes").classList.toggle("active", aba === "cartoes");
       document.getElementById("viewOrcamento").classList.toggle("hidden", aba !== "orcamento");
       document.getElementById("viewCartoes").classList.toggle("hidden", aba !== "cartoes");
       if (aba === "cartoes") {
@@ -1493,7 +1480,7 @@
         return acc + parc;
       }, 0);
 
-      document.getElementById("badgeTotalCartoes").textContent = fmtBRL(somaParcelasGeral);
+      document.getElementById("valorBotaoCartoes").textContent = fmtBRL(somaParcelasGeral);
       document.getElementById("kpiQtdCartoes").textContent = cartoes.length;
       document.getElementById("labelKpiCompras").textContent = `Compras (${rotuloEscopo})`;
       document.getElementById("kpiQtdCompras").textContent = comprasFiltradas.length;
