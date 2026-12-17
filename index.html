@@ -490,7 +490,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.5</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.6</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -508,7 +508,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.5</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.6</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -686,6 +686,7 @@
           <form class="form-row" onsubmit="adicionarCartao(event)">
             <input type="text" id="cartaoNome" placeholder="Nome (ex.: NuBank, Itaú)" required />
             <input type="number" id="cartaoLimite" placeholder="Limite (R$)" step="0.01" min="0" />
+            <input type="number" id="cartaoAdiantamento" placeholder="Adiantamento (R$)" step="0.01" min="0" value="0" />
             <input type="number" id="cartaoDiaVenc" placeholder="Dia venc." min="1" max="31" required />
             <button type="submit" class="primary">+ Criar Cartão</button>
           </form>
@@ -723,7 +724,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.5";
+    const APP_VERSION = "v1.5.6";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -785,8 +786,8 @@
         { id: 3, nome: "Lazer / Alimentação fora", limite: 300, gasto: 120 }
       ],
       cartoes: [
-        { id: 101, nome: "NuBank", limite: 3500, diaVenc: 8 },
-        { id: 102, nome: "Itaú", limite: 4000, diaVenc: 15 }
+        { id: 101, nome: "NuBank", limite: 3500, adiantamento: 0, diaVenc: 8 },
+        { id: 102, nome: "Itaú", limite: 4000, adiantamento: 0, diaVenc: 15 }
       ],
       comprasCartao: [
         { id: 201, cartaoId: 101, descricao: "Compra exemplo NuBank", valorTotal: 600, parcelas: 3, parcelaAtual: 1 },
@@ -818,6 +819,7 @@
           id: Number(c.id),
           nome: String(c.nome || "Cartão"),
           limite: Number(c.limite || 0),
+          adiantamento: Math.max(0, Number(c.adiantamento || 0)),
           diaVenc: Number(c.diaVenc || 10)
         })),
         comprasCartao: comprasRaw.map((p) => {
@@ -994,7 +996,7 @@
             id: Date.now() + 100 + idx,
             gasto: 0
           })),
-          cartoes: (estado.cartoes || []).map((c) => ({ ...c })),
+          cartoes: (estado.cartoes || []).map((c) => ({ ...c, adiantamento: 0 })),
           comprasCartao: comprasPendentes
         };
       } else {
@@ -1002,7 +1004,7 @@
           renda: Number(estado.renda || 0),
           fixas: [],
           variaveis: [],
-          cartoes: (estado.cartoes || []).map((c) => ({ ...c })),
+          cartoes: (estado.cartoes || []).map((c) => ({ ...c, adiantamento: 0 })),
           comprasCartao: []
         };
       }
@@ -1233,6 +1235,7 @@
       e.preventDefault();
       const nome = document.getElementById("cartaoNome").value.trim();
       const limite = parseFloat(document.getElementById("cartaoLimite").value || "0");
+      const adiantamento = parseFloat(document.getElementById("cartaoAdiantamento").value || "0");
       const diaVenc = parseInt(document.getElementById("cartaoDiaVenc").value, 10);
       if (!nome || isNaN(diaVenc)) return;
 
@@ -1241,14 +1244,34 @@
         id: novoId,
         nome,
         limite: isNaN(limite) || limite < 0 ? 0 : limite,
+        adiantamento: isNaN(adiantamento) || adiantamento < 0 ? 0 : adiantamento,
         diaVenc: Math.min(31, Math.max(1, diaVenc))
       });
 
       cartaoSelecionadoFiltro = novoId;
       e.target.reset();
+      document.getElementById("cartaoAdiantamento").value = "0";
       render();
       document.getElementById("compraCartaoId").value = String(novoId);
       salvarNaNuvem();
+    };
+
+    window.editarAdiantamentoCartao = (id) => {
+      const cartao = estado.cartoes.find((c) => Number(c.id) === Number(id));
+      if (!cartao) return;
+      const resposta = prompt(
+        `Valor de adiantamento para o cartão "${cartao.nome}" neste mês (R$):`,
+        cartao.adiantamento || 0
+      );
+      if (resposta === null) return;
+      const num = parseFloat(String(resposta).replace(",", "."));
+      if (!isNaN(num) && num >= 0) {
+        cartao.adiantamento = num;
+        render();
+        salvarNaNuvem();
+      } else {
+        alert("Digite um valor numérico válido (0 ou maior).");
+      }
     };
 
     window.excluirCartao = (id) => {
@@ -1381,6 +1404,18 @@
       const parcelaAtual = Number(compra.parcelaAtual || 1);
       if (parcelas <= 0 || parcelaAtual > parcelas) return 0;
       return Number(compra.valorTotal || 0) / parcelas;
+    }
+
+    function totalParcelasCartaoBruto(cartaoId, compras) {
+      return compras
+        .filter((p) => Number(p.cartaoId) === Number(cartaoId))
+        .reduce((acc, p) => acc + valorParcelaAtivaNoMes(p), 0);
+    }
+
+    function totalParcelasCartaoLiquido(cartao, compras) {
+      const bruto = totalParcelasCartaoBruto(cartao.id, compras);
+      const adiantamento = Math.max(0, Number(cartao.adiantamento || 0));
+      return Math.max(0, bruto - adiantamento);
     }
 
     function render() {
@@ -1551,15 +1586,19 @@
         ? "Todos os Cartões"
         : (cartaoAtivoObj ? cartaoAtivoObj.nome : "Cartão");
 
-      const somaParcelasExibidas = comprasFiltradas.reduce(
-        (acc, p) => acc + valorParcelaAtivaNoMes(p),
+      const cartoesNoEscopo = cartaoSelecionadoFiltro === "todos" || !cartaoSelecionadoFiltro
+        ? cartoes
+        : (cartaoAtivoObj ? [cartaoAtivoObj] : []);
+
+      const somaParcelasExibidas = cartoesNoEscopo.reduce(
+        (acc, c) => acc + totalParcelasCartaoLiquido(c, todasCompras),
         0
       );
 
       const somaTotalComprasExibidas = comprasFiltradas.reduce((acc, p) => acc + Number(p.valorTotal || 0), 0);
 
-      const somaParcelasGeral = todasCompras.reduce(
-        (acc, p) => acc + valorParcelaAtivaNoMes(p),
+      const somaParcelasGeral = cartoes.reduce(
+        (acc, c) => acc + totalParcelasCartaoLiquido(c, todasCompras),
         0
       );
 
@@ -1584,20 +1623,19 @@
       } else {
         listaCartoes.innerHTML = cartoes.map((c) => {
           const selecionado = cartaoSelecionadoFiltro !== "todos" && Number(cartaoSelecionadoFiltro) === Number(c.id);
-          const comprasDoCartao = todasCompras.filter((p) => Number(p.cartaoId) === Number(c.id));
-          const parcelasDoCartao = comprasDoCartao.reduce(
-            (acc, p) => acc + valorParcelaAtivaNoMes(p),
-            0
-          );
+          const adiantamentoVal = Math.max(0, Number(c.adiantamento || 0));
+          const parcelasDoCartao = totalParcelasCartaoLiquido(c, todasCompras);
           const limiteTexto = c.limite > 0 ? `Limite: ${fmtBRL(c.limite)}` : "Limite não informado";
+          const adiantTexto = adiantamentoVal > 0 ? ` • Adiantamento: <strong>${fmtBRL(adiantamentoVal)}</strong>` : "";
           return `
             <div class="item ${selecionado ? "selected-card" : ""}">
               <div class="item-top">
                 <div style="cursor:pointer; flex:1;" onclick="selecionarCartaoNaLista(${c.id})">
                   <div class="item-title">${c.nome} ${selecionado ? '<span class="badge">Selecionado</span>' : ""}</div>
-                  <div class="item-meta">Venc. dia ${c.diaVenc} • ${limiteTexto} • Mês: <strong>${fmtBRL(parcelasDoCartao)}</strong></div>
+                  <div class="item-meta">Venc. dia ${c.diaVenc} • ${limiteTexto}${adiantTexto} • Mês: <strong>${fmtBRL(parcelasDoCartao)}</strong></div>
                 </div>
                 <div class="item-actions">
+                  <button onclick="editarAdiantamentoCartao(${c.id})">Adiant.</button>
                   <button onclick="selecionarCartaoNaLista(${c.id})">Ver compras</button>
                   <button class="danger" onclick="excluirCartao(${c.id})">✕</button>
                 </div>
