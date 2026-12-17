@@ -490,7 +490,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.6</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.7</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -508,7 +508,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.6</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.7</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -562,7 +562,7 @@
 
       <section class="progress-wrap">
         <div class="progress-top">
-          <span>Comprometimento da renda mensal (fixas + tetos reservados)</span>
+          <span>Comprometimento da renda mensal (fixas + tetos reservados + cartões)</span>
           <span id="pctComprometido">0%</span>
         </div>
         <div class="bar">
@@ -724,7 +724,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.6";
+    const APP_VERSION = "v1.5.7";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -1422,6 +1422,14 @@
       atualizarSeletorMeses();
       garantirCartaoPadraoFiltro();
 
+      const cartoes = estado.cartoes || [];
+      const todasCompras = estado.comprasCartao || [];
+
+      const somaParcelasGeral = cartoes.reduce(
+        (acc, c) => acc + totalParcelasCartaoLiquido(c, todasCompras),
+        0
+      );
+
       const somaFixasPuras = estado.fixas.reduce((acc, f) => acc + Number(f.valor || 0), 0);
       const somaTetosVariaveis = estado.variaveis.reduce((acc, v) => acc + Number(v.limite || 0), 0);
       const totalFixasComTetos = somaFixasPuras + somaTetosVariaveis;
@@ -1433,8 +1441,8 @@
         0
       );
 
-      const comprometido = totalFixasComTetos + excedenteVariaveis;
-      const saldo = Number(estado.renda || 0) - comprometido;
+      const comprometido = totalFixasComTetos + excedenteVariaveis + somaParcelasGeral;
+      const saldo = Number(estado.renda || 0) - (totalFixasComTetos + excedenteVariaveis);
       const pct = estado.renda > 0 ? Math.min(100, (comprometido / estado.renda) * 100) : 0;
 
       document.getElementById("rendaDisplay").textContent = fmtBRL(estado.renda);
@@ -1552,9 +1560,6 @@
       }
 
       // Cartões de Crédito
-      const cartoes = estado.cartoes || [];
-      const todasCompras = estado.comprasCartao || [];
-
       const selectCartao = document.getElementById("compraCartaoId");
       const selectFiltro = document.getElementById("filtroCartaoId");
 
@@ -1596,11 +1601,6 @@
       );
 
       const somaTotalComprasExibidas = comprasFiltradas.reduce((acc, p) => acc + Number(p.valorTotal || 0), 0);
-
-      const somaParcelasGeral = cartoes.reduce(
-        (acc, c) => acc + totalParcelasCartaoLiquido(c, todasCompras),
-        0
-      );
 
       document.getElementById("valorBotaoCartoes").textContent = fmtBRL(somaParcelasGeral);
       document.getElementById("detalheBotaoCartoes").textContent =
