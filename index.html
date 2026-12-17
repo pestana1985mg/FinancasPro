@@ -490,7 +490,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.3</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.4</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -508,7 +508,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.3</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.4</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -723,7 +723,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.3";
+    const APP_VERSION = "v1.5.4";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -1608,6 +1608,8 @@
           const cartao = cartoes.find((c) => Number(c.id) === Number(p.cartaoId));
           const nomeCartao = cartao ? cartao.nome : "Cartão";
           const valorParcela = p.parcelas > 0 ? Number(p.valorTotal || 0) / p.parcelas : 0;
+          const parcelasRestantes = Math.max(0, Number(p.parcelas) - Number(p.parcelaAtual));
+          const valorRestante = valorParcela * parcelasRestantes;
           const concluida = p.parcelaAtual >= p.parcelas;
           return `
             <div class="item">
@@ -1615,7 +1617,13 @@
                 <div>
                   <div class="item-title">${p.descricao}</div>
                   <div class="item-meta">
-                    ${nomeCartao} • Parcela <strong>${p.parcelaAtual}/${p.parcelas}</strong> de <strong>${fmtBRL(valorParcela)}</strong> (Total: ${fmtBRL(p.valorTotal)})
+                    ${nomeCartao} • Parcela <strong>${p.parcelaAtual}/${p.parcelas}</strong> de <strong>${fmtBRL(valorParcela)}</strong>
+                  </div>
+                  <div class="item-meta">
+                    Total da compra: ${fmtBRL(p.valorTotal)}
+                  </div>
+                  <div class="item-meta" style="color:${concluida ? "var(--ok)" : "var(--warn)"};">
+                    Restante a pagar: <strong>${fmtBRL(valorRestante)}</strong>${parcelasRestantes > 0 ? ` (${parcelasRestantes} ${parcelasRestantes === 1 ? "parcela restante" : "parcelas restantes"})` : " (Quitada)"}
                   </div>
                 </div>
                 <div class="item-actions">
