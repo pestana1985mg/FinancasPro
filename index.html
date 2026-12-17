@@ -530,7 +530,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.8</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.9</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -548,7 +548,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.8</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.9</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -766,7 +766,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.8";
+    const APP_VERSION = "v1.5.9";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -1484,7 +1484,7 @@
       );
 
       const comprometido = totalFixasComTetos + excedenteVariaveis + somaParcelasGeral;
-      const saldo = Number(estado.renda || 0) - (totalFixasComTetos + excedenteVariaveis);
+      const saldo = Number(estado.renda || 0) - comprometido;
       const rendaNum = Number(estado.renda || 0);
       const pctReal = rendaNum > 0 ? (comprometido / rendaNum) * 100 : (comprometido > 0 ? 100 : 0);
       const pctExcesso = Math.max(0, pctReal - 100);
