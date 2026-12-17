@@ -286,18 +286,24 @@
 
     .progress-top {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       font-size: 0.85rem;
       color: var(--muted);
       margin-bottom: 8px;
     }
 
     .bar {
+      position: relative;
+      display: flex;
       width: 100%;
-      height: 10px;
+      height: 12px;
       background: var(--panel-2);
       border-radius: 999px;
       overflow: hidden;
+      border: 1px solid var(--border);
     }
 
     .bar-fill {
@@ -305,6 +311,40 @@
       width: 0%;
       background: var(--ok);
       transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .bar-overflow {
+      height: 100%;
+      width: 0%;
+      background: repeating-linear-gradient(
+        45deg,
+        #ef4444,
+        #ef4444 6px,
+        #991b1b 6px,
+        #991b1b 12px
+      );
+      transition: width 0.25s ease;
+    }
+
+    .bar-ceiling-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(248, 250, 252, 0.7);
+      pointer-events: none;
+    }
+
+    .excesso-pill {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
     }
 
     .grid {
@@ -490,7 +530,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.7</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.8</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -508,7 +548,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.7</span>
+        <span class="version-badge" id="appVersionBadge">v1.5.8</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -562,11 +602,13 @@
 
       <section class="progress-wrap">
         <div class="progress-top">
-          <span>Comprometimento da renda mensal (fixas + tetos reservados + cartões)</span>
+          <span id="legendaComprometimento">Comprometimento da renda mensal (fixas + tetos reservados + cartões)</span>
           <span id="pctComprometido">0%</span>
         </div>
-        <div class="bar">
+        <div class="bar" id="barraGeralContainer">
           <div class="bar-fill" id="barraGeral"></div>
+          <div class="bar-overflow" id="barraExcesso"></div>
+          <div class="bar-ceiling-marker" id="marcadorTeto" class="hidden" title="100% da renda"></div>
         </div>
       </section>
     </div>
@@ -724,7 +766,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.7";
+    const APP_VERSION = "v1.5.8";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -1443,7 +1485,9 @@
 
       const comprometido = totalFixasComTetos + excedenteVariaveis + somaParcelasGeral;
       const saldo = Number(estado.renda || 0) - (totalFixasComTetos + excedenteVariaveis);
-      const pct = estado.renda > 0 ? Math.min(100, (comprometido / estado.renda) * 100) : 0;
+      const rendaNum = Number(estado.renda || 0);
+      const pctReal = rendaNum > 0 ? (comprometido / rendaNum) * 100 : (comprometido > 0 ? 100 : 0);
+      const pctExcesso = Math.max(0, pctReal - 100);
 
       document.getElementById("rendaDisplay").textContent = fmtBRL(estado.renda);
       document.getElementById("totalFixas").textContent = fmtBRL(totalFixasComTetos);
@@ -1458,10 +1502,28 @@
       saldoEl.textContent = fmtBRL(saldo);
       saldoEl.style.color = saldo < 0 ? "var(--danger)" : "var(--ok)";
 
-      document.getElementById("pctComprometido").textContent = `${pct.toFixed(1)}%`;
+      const pctEl = document.getElementById("pctComprometido");
       const barraGeral = document.getElementById("barraGeral");
-      barraGeral.style.width = `${pct}%`;
-      barraGeral.style.background = pct > 90 ? "var(--danger)" : pct > 70 ? "var(--warn)" : "var(--ok)";
+      const barraExcesso = document.getElementById("barraExcesso");
+      const marcadorTeto = document.getElementById("marcadorTeto");
+
+      if (pctExcesso > 0) {
+        const pesoBase = (100 / pctReal) * 100;
+        const pesoExcesso = (pctExcesso / pctReal) * 100;
+        barraGeral.style.width = `${pesoBase}%`;
+        barraGeral.style.background = "var(--danger)";
+        barraExcesso.style.width = `${pesoExcesso}%`;
+        marcadorTeto.classList.remove("hidden");
+        marcadorTeto.style.left = `${pesoBase}%`;
+        pctEl.innerHTML = `<strong style="color:#fca5a5;">${pctReal.toFixed(1)}%</strong><span class="excesso-pill">+${pctExcesso.toFixed(1)}% acima do teto</span>`;
+      } else {
+        const larguraNormal = Math.min(100, Math.max(0, pctReal));
+        barraGeral.style.width = `${larguraNormal}%`;
+        barraGeral.style.background = pctReal > 90 ? "var(--danger)" : pctReal > 70 ? "var(--warn)" : "var(--ok)";
+        barraExcesso.style.width = "0%";
+        marcadorTeto.classList.add("hidden");
+        pctEl.textContent = `${pctReal.toFixed(1)}%`;
+      }
 
       // KPIs da tela de Contas Fixas
       document.getElementById("kpiQtdFixas").textContent = estado.fixas.length;
