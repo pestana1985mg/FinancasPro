@@ -530,7 +530,7 @@
 <body>
   <!-- TELA DE LOGIN -->
   <div id="loginScreen" class="login-box">
-    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.5.9</span></h2>
+    <h2>FinançasPro <span class="version-badge" id="loginVersionBadge">v1.6.0</span></h2>
     <p>Entre com seu e-mail e senha cadastrados no Firebase para sincronizar seus dados.</p>
     <form id="loginForm">
       <input type="email" id="loginEmail" placeholder="Seu e-mail" required />
@@ -548,7 +548,7 @@
     <header>
       <h1>
         FinançasPro
-        <span class="version-badge" id="appVersionBadge">v1.5.9</span>
+        <span class="version-badge" id="appVersionBadge">v1.6.0</span>
         <span class="sync-badge" id="syncStatus">Conectando...</span>
       </h1>
       <div class="actions">
@@ -677,22 +677,46 @@
         </div>
       </section>
 
-      <section class="card">
-        <h2>
-          <span>Contas Variáveis</span>
-          <span style="display:flex; align-items:center; gap:6px;">
-            <span style="font-size:0.72rem; color:var(--muted);">≤60% Verde • 60–80% Amarelo • &gt;80% Vermelho</span>
-            <span class="badge" id="countVariaveis">0</span>
-          </span>
-        </h2>
-        <form class="form-row" onsubmit="adicionarVariavel(event)">
-          <input type="text" id="varNome" placeholder="Ex.: Mercado, Combustível" required />
-          <input type="number" id="varLimite" placeholder="Teto mensal (R$)" step="0.01" min="0" required />
-          <input type="number" id="varGasto" placeholder="Gasto atual (R$)" step="0.01" min="0" value="0" />
-          <button type="submit" class="primary">+ Categoria</button>
-        </form>
-        <div id="listaVariaveis"></div>
-      </section>
+      <main class="grid">
+        <!-- Categorias Variáveis (Tetos) -->
+        <section class="card">
+          <h2>
+            <span>Categorias (Tetos)</span>
+            <span style="display:flex; align-items:center; gap:6px;">
+              <span style="font-size:0.72rem; color:var(--muted);">≤60% • 60–80% • &gt;80%</span>
+              <span class="badge" id="countVariaveis">0</span>
+            </span>
+          </h2>
+          <form class="form-row" onsubmit="adicionarVariavel(event)">
+            <input type="text" id="varNome" placeholder="Ex.: Mercado, Combustível" required />
+            <input type="number" id="varLimite" placeholder="Teto mensal (R$)" step="0.01" min="0" required />
+            <button type="submit" class="primary">+ Categoria</button>
+          </form>
+          <div id="listaVariaveis"></div>
+        </section>
+
+        <!-- Lançamentos Individuais (sem parcelamento) -->
+        <section class="card">
+          <h2>
+            <span id="tituloGastosVar">Gastos Lançados</span>
+            <span class="badge" id="countGastosVar">0</span>
+          </h2>
+
+          <div class="filter-bar">
+            <span style="font-size:0.82rem; color:var(--muted);">Mostrar gastos de:</span>
+            <select id="filtroVarId" onchange="aoMudarFiltroVar(this.value)"></select>
+          </div>
+
+          <form class="form-row" onsubmit="adicionarGastoVar(event)">
+            <select id="gastoVarCategoriaId" onchange="aoMudarVarFormulario(this.value)" required style="flex: 1 1 130px;"></select>
+            <input type="text" id="gastoVarDescricao" placeholder="Descrição (ex.: Feira, Gasolina)" required />
+            <input type="number" id="gastoVarValor" placeholder="Valor (R$)" step="0.01" min="0.01" required />
+            <input type="date" id="gastoVarData" title="Data do gasto (opcional)" />
+            <button type="submit" class="primary">+ Lançar Gasto</button>
+          </form>
+          <div id="listaGastosVar"></div>
+        </section>
+      </main>
     </div>
 
     <!-- DETALHE: CARTÕES DE CRÉDITO -->
@@ -766,7 +790,7 @@
     import { getDatabase, ref, set, onValue, off } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
     import { firebaseConfig } from "./firebase-config.js";
 
-    const APP_VERSION = "v1.5.9";
+    const APP_VERSION = "v1.6.0";
     document.getElementById("appVersionBadge").textContent = APP_VERSION;
     document.getElementById("loginVersionBadge").textContent = APP_VERSION;
     document.title = `FinançasPro (${APP_VERSION}) — Controle Orçamentário`;
@@ -809,7 +833,7 @@
     };
 
     // =========================================================================
-    // FIREBASE & CONTROLE MÊS A MÊS + CARTÕES DE CRÉDITO
+    // FIREBASE & CONTROLE MÊS A MÊS + VARIÁVEIS EM LISTA + CARTÕES
     // =========================================================================
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -827,6 +851,12 @@
         { id: 2, nome: "Combustível / Transporte", limite: 450, gasto: 280 },
         { id: 3, nome: "Lazer / Alimentação fora", limite: 300, gasto: 120 }
       ],
+      gastosVariaveis: [
+        { id: 301, variavelId: 1, descricao: "Compra semanal", valor: 380, data: "2026-12-05" },
+        { id: 302, variavelId: 1, descricao: "Feira", valor: 160, data: "2026-12-12" },
+        { id: 303, variavelId: 2, descricao: "Abastecimento", valor: 280, data: "2026-12-08" },
+        { id: 304, variavelId: 3, descricao: "Jantar", valor: 120, data: "2026-12-14" }
+      ],
       cartoes: [
         { id: 101, nome: "NuBank", limite: 3500, adiantamento: 0, diaVenc: 8 },
         { id: 102, nome: "Itaú", limite: 4000, adiantamento: 0, diaVenc: 15 }
@@ -842,6 +872,17 @@
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     }
 
+    function hojeISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function formatarDataCurta(iso) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "";
+      const [a, m, d] = iso.split("-");
+      return `${d}/${m}/${a}`;
+    }
+
     function formatarNomeMes(chave) {
       const [ano, mes] = chave.split("-");
       const data = new Date(Number(ano), Number(mes) - 1, 1);
@@ -851,12 +892,54 @@
     }
 
     function normalizarMes(dados) {
+      const variaveisRaw = Array.isArray(dados?.variaveis) ? dados.variaveis : Object.values(dados?.variaveis || {});
+      const gastosVarRaw = Array.isArray(dados?.gastosVariaveis)
+        ? dados.gastosVariaveis
+        : Object.values(dados?.gastosVariaveis || {});
       const cartoes = Array.isArray(dados?.cartoes) ? dados.cartoes : Object.values(dados?.cartoes || {});
       const comprasRaw = Array.isArray(dados?.comprasCartao) ? dados.comprasCartao : Object.values(dados?.comprasCartao || {});
+
+      const variaveis = variaveisRaw.map((v) => ({
+        id: Number(v.id),
+        nome: String(v.nome || "Categoria"),
+        limite: Math.max(0, Number(v.limite || 0)),
+        gasto: Math.max(0, Number(v.gasto || 0))
+      }));
+
+      const gastosVariaveis = gastosVarRaw.map((g) => ({
+        id: Number(g.id),
+        variavelId: Number(g.variavelId),
+        descricao: String(g.descricao || "Gasto"),
+        valor: Math.max(0, Number(g.valor || 0)),
+        data: g.data ? String(g.data) : ""
+      }));
+
+      // Migração automática: se havia valor antigo em v.gasto sem lista de lançamentos, preserva como 1 item
+      const jaTemListaPorCat = new Set(gastosVariaveis.map((g) => g.variavelId));
+      variaveis.forEach((v, idx) => {
+        if (!jaTemListaPorCat.has(v.id) && v.gasto > 0) {
+          gastosVariaveis.push({
+            id: Date.now() + 9000 + idx,
+            variavelId: v.id,
+            descricao: "Gasto anterior acumulado",
+            valor: v.gasto,
+            data: ""
+          });
+        }
+      });
+
+      // Mantém v.gasto sempre sincronizado com a soma da lista
+      variaveis.forEach((v) => {
+        v.gasto = gastosVariaveis
+          .filter((g) => Number(g.variavelId) === Number(v.id))
+          .reduce((acc, g) => acc + Number(g.valor || 0), 0);
+      });
+
       return {
         renda: Number(dados?.renda ?? 0),
         fixas: Array.isArray(dados?.fixas) ? dados.fixas : Object.values(dados?.fixas || {}),
-        variaveis: Array.isArray(dados?.variaveis) ? dados.variaveis : Object.values(dados?.variaveis || {}),
+        variaveis,
+        gastosVariaveis,
         cartoes: cartoes.map((c) => ({
           id: Number(c.id),
           nome: String(c.nome || "Cartão"),
@@ -881,10 +964,11 @@
 
     let mesesData = {};
     let mesAtivo = chaveMesAtual();
-    let estado = structuredClone(SIMULACAO_MES);
+    let estado = normalizarMes(SIMULACAO_MES);
     let userRef = null;
     let abaAtiva = "orcamento";
     let cartaoSelecionadoFiltro = null;
+    let varSelecionadaFiltro = null;
 
     window.trocarAba = (aba) => {
       abaAtiva = aba;
@@ -894,6 +978,8 @@
       document.getElementById("viewCartoes").classList.toggle("hidden", aba !== "cartoes");
       if (aba === "cartoes") {
         garantirCartaoPadraoFiltro();
+      } else if (aba === "variaveis") {
+        garantirVarPadraoFiltro();
       }
       render();
     };
@@ -911,6 +997,46 @@
         }
       }
     }
+
+    function garantirVarPadraoFiltro() {
+      const variaveis = estado.variaveis || [];
+      if (!variaveis.length) {
+        varSelecionadaFiltro = null;
+        return;
+      }
+      if (varSelecionadaFiltro !== "todos") {
+        const existe = variaveis.some((v) => Number(v.id) === Number(varSelecionadaFiltro));
+        if (!existe) {
+          varSelecionadaFiltro = Number(variaveis[0].id);
+        }
+      }
+    }
+
+    window.aoMudarFiltroVar = (valor) => {
+      varSelecionadaFiltro = valor === "todos" ? "todos" : Number(valor);
+      if (varSelecionadaFiltro !== "todos" && !isNaN(varSelecionadaFiltro)) {
+        const selectForm = document.getElementById("gastoVarCategoriaId");
+        if (selectForm && (estado.variaveis || []).some((v) => Number(v.id) === Number(varSelecionadaFiltro))) {
+          selectForm.value = String(varSelecionadaFiltro);
+        }
+      }
+      render();
+    };
+
+    window.aoMudarVarFormulario = (valor) => {
+      const numId = Number(valor);
+      if (!isNaN(numId) && numId > 0) {
+        varSelecionadaFiltro = numId;
+        render();
+      }
+    };
+
+    window.selecionarVarNaLista = (id) => {
+      varSelecionadaFiltro = Number(id);
+      const selectForm = document.getElementById("gastoVarCategoriaId");
+      if (selectForm) selectForm.value = String(id);
+      render();
+    };
 
     window.aoMudarFiltroCartao = (valor) => {
       cartaoSelecionadoFiltro = valor === "todos" ? "todos" : Number(valor);
@@ -938,6 +1064,15 @@
       render();
     };
 
+    function recalcularGastosVariaveis() {
+      const lista = estado.gastosVariaveis || [];
+      (estado.variaveis || []).forEach((v) => {
+        v.gasto = lista
+          .filter((g) => Number(g.variavelId) === Number(v.id))
+          .reduce((acc, g) => acc + Number(g.valor || 0), 0);
+      });
+    }
+
     function setSyncStatus(texto, online = false) {
       const el = document.getElementById("syncStatus");
       el.textContent = texto;
@@ -946,6 +1081,7 @@
 
     function salvarNaNuvem() {
       if (!userRef) return;
+      recalcularGastosVariaveis();
       mesesData[mesAtivo] = structuredClone(estado);
       setSyncStatus("Salvando...", false);
       set(userRef, {
@@ -978,6 +1114,7 @@
       mesAtivo = novaChave;
       estado = normalizarMes(mesesData[mesAtivo]);
       garantirCartaoPadraoFiltro();
+      garantirVarPadraoFiltro();
       render();
       salvarNaNuvem();
     };
@@ -1006,6 +1143,7 @@
         mesAtivo = chaveLimpa;
         estado = normalizarMes(mesesData[chaveLimpa]);
         garantirCartaoPadraoFiltro();
+        garantirVarPadraoFiltro();
         render();
         salvarNaNuvem();
         alert(`O mês ${chaveLimpa} já existia e foi selecionado.`);
@@ -1038,6 +1176,7 @@
             id: Date.now() + 100 + idx,
             gasto: 0
           })),
+          gastosVariaveis: [],
           cartoes: (estado.cartoes || []).map((c) => ({ ...c, adiantamento: 0 })),
           comprasCartao: comprasPendentes
         };
@@ -1046,6 +1185,7 @@
           renda: Number(estado.renda || 0),
           fixas: [],
           variaveis: [],
+          gastosVariaveis: [],
           cartoes: (estado.cartoes || []).map((c) => ({ ...c, adiantamento: 0 })),
           comprasCartao: []
         };
@@ -1055,6 +1195,7 @@
       mesAtivo = chaveLimpa;
       estado = normalizarMes(novoEstado);
       garantirCartaoPadraoFiltro();
+      garantirVarPadraoFiltro();
       render();
       salvarNaNuvem();
     };
@@ -1072,6 +1213,7 @@
       mesAtivo = restantes[restantes.length - 1];
       estado = normalizarMes(mesesData[mesAtivo]);
       garantirCartaoPadraoFiltro();
+      garantirVarPadraoFiltro();
       render();
       salvarNaNuvem();
     };
@@ -1130,11 +1272,12 @@
             }
 
             garantirCartaoPadraoFiltro();
+            garantirVarPadraoFiltro();
             render();
             setSyncStatus("Sincronizado", true);
           } else {
             const chaveInicial = chaveMesAtual();
-            let inicial = structuredClone(SIMULACAO_MES);
+            let inicial = normalizarMes(SIMULACAO_MES);
             try {
               const localAntigo = localStorage.getItem("financas_pro_local_v1");
               if (localAntigo) inicial = normalizarMes(JSON.parse(localAntigo));
@@ -1143,6 +1286,7 @@
             mesAtivo = chaveInicial;
             estado = structuredClone(inicial);
             garantirCartaoPadraoFiltro();
+            garantirVarPadraoFiltro();
             salvarNaNuvem();
           }
         }, (err) => {
@@ -1222,51 +1366,89 @@
       salvarNaNuvem();
     };
 
+    // =========================================================================
+    // FUNÇÕES DE CONTAS VARIÁVEIS E LISTA DE GASTOS (SEM PARCELAMENTO)
+    // =========================================================================
     window.adicionarVariavel = (e) => {
       e.preventDefault();
       const nome = document.getElementById("varNome").value.trim();
       const limite = parseFloat(document.getElementById("varLimite").value);
-      const gasto = parseFloat(document.getElementById("varGasto").value || "0");
       if (!nome || isNaN(limite)) return;
 
+      const novoId = Date.now();
       estado.variaveis.push({
-        id: Date.now(),
+        id: novoId,
         nome,
-        limite,
-        gasto: isNaN(gasto) ? 0 : gasto
+        limite: Math.max(0, limite),
+        gasto: 0
       });
 
+      varSelecionadaFiltro = novoId;
       e.target.reset();
-      document.getElementById("varGasto").value = "0";
+      render();
+      document.getElementById("gastoVarCategoriaId").value = String(novoId);
       salvarNaNuvem();
     };
 
-    window.somarGasto = (id) => {
-      const item = estado.variaveis.find((v) => v.id === id);
-      if (!item) return;
-      const add = prompt(`Adicionar gasto em "${item.nome}" (R$):`, "0");
-      if (add === null) return;
-      const num = parseFloat(String(add).replace(",", "."));
-      if (!isNaN(num)) {
-        item.gasto = Math.max(0, Number(item.gasto) + num);
-        salvarNaNuvem();
-      }
-    };
-
     window.editarTeto = (id) => {
-      const item = estado.variaveis.find((v) => v.id === id);
+      const item = estado.variaveis.find((v) => Number(v.id) === Number(id));
       if (!item) return;
       const novoTeto = prompt(`Novo teto mensal para "${item.nome}" (R$):`, item.limite);
       if (novoTeto === null) return;
       const num = parseFloat(String(novoTeto).replace(",", "."));
       if (!isNaN(num) && num >= 0) {
         item.limite = num;
+        render();
         salvarNaNuvem();
       }
     };
 
     window.excluirVariavel = (id) => {
-      estado.variaveis = estado.variaveis.filter((v) => v.id !== id);
+      if (!confirm("Excluir esta categoria também removerá os gastos lançados nela neste mês. Continuar?")) return;
+      estado.variaveis = estado.variaveis.filter((v) => Number(v.id) !== Number(id));
+      estado.gastosVariaveis = (estado.gastosVariaveis || []).filter((g) => Number(g.variavelId) !== Number(id));
+      if (Number(varSelecionadaFiltro) === Number(id)) {
+        varSelecionadaFiltro = null;
+      }
+      garantirVarPadraoFiltro();
+      render();
+      salvarNaNuvem();
+    };
+
+    window.adicionarGastoVar = (e) => {
+      e.preventDefault();
+      const variavelId = Number(document.getElementById("gastoVarCategoriaId").value);
+      const descricao = document.getElementById("gastoVarDescricao").value.trim();
+      const valor = parseFloat(document.getElementById("gastoVarValor").value);
+      const dataInput = document.getElementById("gastoVarData").value;
+
+      if (!variavelId || !estado.variaveis.some((v) => Number(v.id) === variavelId)) {
+        alert("Crie ou selecione uma categoria variável primeiro.");
+        return;
+      }
+      if (!descricao || isNaN(valor) || valor <= 0) return;
+
+      if (!Array.isArray(estado.gastosVariaveis)) estado.gastosVariaveis = [];
+      estado.gastosVariaveis.push({
+        id: Date.now(),
+        variavelId,
+        descricao,
+        valor,
+        data: dataInput || hojeISO()
+      });
+
+      varSelecionadaFiltro = variavelId;
+      e.target.reset();
+      recalcularGastosVariaveis();
+      render();
+      document.getElementById("gastoVarCategoriaId").value = String(variavelId);
+      salvarNaNuvem();
+    };
+
+    window.excluirGastoVar = (id) => {
+      estado.gastosVariaveis = (estado.gastosVariaveis || []).filter((g) => Number(g.id) !== Number(id));
+      recalcularGastosVariaveis();
+      render();
       salvarNaNuvem();
     };
 
@@ -1419,6 +1601,7 @@
             mesAtivo = chaveAlvo;
             estado = structuredClone(mesesData[chaveAlvo]);
             garantirCartaoPadraoFiltro();
+            garantirVarPadraoFiltro();
             render();
             salvarNaNuvem();
           } else {
@@ -1434,8 +1617,9 @@
 
     window.restaurarSimulacao = () => {
       if (confirm(`Deseja restaurar os dados de simulação no mês ${mesAtivo}?`)) {
-        estado = structuredClone(SIMULACAO_MES);
+        estado = normalizarMes(SIMULACAO_MES);
         garantirCartaoPadraoFiltro();
+        garantirVarPadraoFiltro();
         render();
         salvarNaNuvem();
       }
@@ -1462,10 +1646,13 @@
 
     function render() {
       atualizarSeletorMeses();
+      recalcularGastosVariaveis();
       garantirCartaoPadraoFiltro();
+      garantirVarPadraoFiltro();
 
       const cartoes = estado.cartoes || [];
       const todasCompras = estado.comprasCartao || [];
+      const todosGastosVar = estado.gastosVariaveis || [];
 
       const somaParcelasGeral = cartoes.reduce(
         (acc, c) => acc + totalParcelasCartaoLiquido(c, todasCompras),
@@ -1564,16 +1751,37 @@
       document.getElementById("kpiTotalGastoVariaveis").textContent = fmtBRL(totalVariaveisGasto);
       document.getElementById("kpiDisponivelVariaveis").textContent = fmtBRL(disponivelVariaveis);
 
-      // Variáveis com gráfico de linha horizontal em 3 cores (<=60% verde, 60-80% amarelo, >80% vermelho)
+      // Variáveis: categorias à esquerda + lista de lançamentos à direita
       const listaVariaveis = document.getElementById("listaVariaveis");
       document.getElementById("countVariaveis").textContent = estado.variaveis.length;
 
+      const selectVarForm = document.getElementById("gastoVarCategoriaId");
+      const selectVarFiltro = document.getElementById("filtroVarId");
+
       if (!estado.variaveis.length) {
+        selectVarForm.innerHTML = `<option value="">Crie uma categoria primeiro</option>`;
+        selectVarFiltro.innerHTML = `<option value="todos">Nenhuma categoria</option>`;
         listaVariaveis.innerHTML = `<div class="empty">Nenhuma categoria variável cadastrada neste mês.</div>`;
       } else {
+        const valorVarFormAtual = varSelecionadaFiltro !== "todos" && varSelecionadaFiltro
+          ? String(varSelecionadaFiltro)
+          : (selectVarForm.value || String(estado.variaveis[0].id));
+
+        selectVarForm.innerHTML = estado.variaveis
+          .map((v) => `<option value="${v.id}" ${String(v.id) === valorVarFormAtual ? "selected" : ""}>${v.nome}</option>`)
+          .join("");
+
+        const filtroVarStr = varSelecionadaFiltro === "todos" ? "todos" : String(varSelecionadaFiltro);
+        selectVarFiltro.innerHTML = [
+          ...estado.variaveis.map((v) => `<option value="${v.id}" ${String(v.id) === filtroVarStr ? "selected" : ""}>Somente: ${v.nome}</option>`),
+          `<option value="todos" ${filtroVarStr === "todos" ? "selected" : ""}>Todas as categorias</option>`
+        ].join("");
+
         listaVariaveis.innerHTML = estado.variaveis.map((v) => {
+          const selecionado = varSelecionadaFiltro !== "todos" && Number(varSelecionadaFiltro) === Number(v.id);
           const percReal = v.limite > 0 ? (v.gasto / v.limite) * 100 : (v.gasto > 0 ? 100 : 0);
           const percBarra = Math.min(100, Math.max(0, percReal));
+          const qtdLanc = todosGastosVar.filter((g) => Number(g.variavelId) === Number(v.id)).length;
 
           let cor = "var(--ok)";
           let faixaTexto = "Zona Verde (até 60%)";
@@ -1586,14 +1794,14 @@
           }
 
           return `
-            <div class="item">
+            <div class="item ${selecionado ? "selected-card" : ""}">
               <div class="item-top">
-                <div>
-                  <div class="item-title">${v.nome}</div>
-                  <div class="item-meta">Gasto: <strong>${fmtBRL(v.gasto)}</strong> de ${fmtBRL(v.limite)} (teto somado nas fixas)</div>
+                <div style="cursor:pointer; flex:1;" onclick="selecionarVarNaLista(${v.id})">
+                  <div class="item-title">${v.nome} ${selecionado ? '<span class="badge">Selecionada</span>' : ""}</div>
+                  <div class="item-meta">Gasto: <strong>${fmtBRL(v.gasto)}</strong> de ${fmtBRL(v.limite)} • ${qtdLanc} ${qtdLanc === 1 ? "lançamento" : "lançamentos"}</div>
                 </div>
                 <div class="item-actions">
-                  <button class="primary" onclick="somarGasto(${v.id})">+ Gasto</button>
+                  <button onclick="selecionarVarNaLista(${v.id})">Ver gastos</button>
                   <button onclick="editarTeto(${v.id})">Teto</button>
                   <button class="danger" onclick="excluirVariavel(${v.id})">✕</button>
                 </div>
@@ -1614,6 +1822,50 @@
                   <span>60%</span>
                   <span>80%</span>
                   <span>100%</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const gastosVarFiltrados = varSelecionadaFiltro === "todos" || !varSelecionadaFiltro
+        ? todosGastosVar
+        : todosGastosVar.filter((g) => Number(g.variavelId) === Number(varSelecionadaFiltro));
+
+      const varAtivaObj = estado.variaveis.find((v) => Number(v.id) === Number(varSelecionadaFiltro));
+      const rotuloVarEscopo = varSelecionadaFiltro === "todos"
+        ? "Todas as Categorias"
+        : (varAtivaObj ? varAtivaObj.nome : "Categoria");
+
+      document.getElementById("tituloGastosVar").textContent = `Gastos — ${rotuloVarEscopo}`;
+      document.getElementById("countGastosVar").textContent = gastosVarFiltrados.length;
+
+      const listaGastosVar = document.getElementById("listaGastosVar");
+      if (!gastosVarFiltrados.length) {
+        listaGastosVar.innerHTML = `<div class="empty">Nenhum gasto lançado para ${rotuloVarEscopo} neste mês.</div>`;
+      } else {
+        const ordenados = [...gastosVarFiltrados].sort((a, b) => {
+          const da = a.data || "";
+          const db = b.data || "";
+          if (da !== db) return db.localeCompare(da);
+          return Number(b.id) - Number(a.id);
+        });
+        listaGastosVar.innerHTML = ordenados.map((g) => {
+          const cat = estado.variaveis.find((v) => Number(v.id) === Number(g.variavelId));
+          const nomeCat = cat ? cat.nome : "Categoria";
+          const dataFmt = formatarDataCurta(g.data);
+          return `
+            <div class="item">
+              <div class="item-top">
+                <div>
+                  <div class="item-title">${g.descricao}</div>
+                  <div class="item-meta">
+                    ${nomeCat}${dataFmt ? ` • ${dataFmt}` : ""} • <strong>${fmtBRL(g.valor)}</strong>
+                  </div>
+                </div>
+                <div class="item-actions">
+                  <button class="danger" onclick="excluirGastoVar(${g.id})">✕</button>
                 </div>
               </div>
             </div>
